@@ -1,0 +1,202 @@
+{
+    "idle": {
+        "file": "idle.gif",
+        "label": "Đứng chờ",
+        "view": "Nghiêng ngang, bán thân",
+        "action": "Nhấp trà điềm tĩnh, chuyển động nhẹ.",
+        "duration_ms": 1800,
+        "frames": 6,
+        "loop": true,
+        "source_type": "still artwork with subtle motion"
+    },
+    "welcome": {
+        "file": "welcome.gif",
+        "label": "Chào đón",
+        "view": "Góc 3/4 phải, bán thân",
+        "action": "Bưng khay trà, cúi nhẹ rồi mỉm cười.",
+        "duration_ms": 1800,
+        "frames": 6,
+        "loop": true,
+        "source_type": "drawn keyframes, edited timing/framing"
+    },
+    "bow": {
+        "file": "bow.gif",
+        "label": "Cúi chào",
+        "view": "Góc 3/4 trái, trung cảnh",
+        "action": "Cúi chào lịch sự rồi đứng thẳng.",
+        "duration_ms": 1800,
+        "frames": 6,
+        "loop": true,
+        "source_type": "drawn keyframes, edited timing/framing"
+    },
+    "formal_greeting": {
+        "file": "formal_greeting.gif",
+        "label": "Chào trang trọng",
+        "view": "Góc 3/4 phải, trung cảnh",
+        "action": "Chắp tay và cúi chào.",
+        "duration_ms": 1800,
+        "frames": 6,
+        "loop": true,
+        "source_type": "drawn keyframes, edited timing/framing"
+    },
+    "listening": {
+        "file": "listening.gif",
+        "label": "Lắng nghe",
+        "view": "Góc máy cao, toàn thân ngồi",
+        "action": "Nghiêng đầu, đưa tay lên tai và gật đầu.",
+        "duration_ms": 1800,
+        "frames": 6,
+        "loop": true,
+        "source_type": "drawn keyframes, edited timing/framing"
+    },
+    "thinking": {
+        "file": "thinking.gif",
+        "label": "Suy nghĩ",
+        "view": "Góc 3/4 trái, bán thân",
+        "action": "Đưa tay lên cằm, nhắm mắt suy nghĩ.",
+        "duration_ms": 1800,
+        "frames": 6,
+        "loop": true,
+        "source_type": "drawn keyframes, edited timing/framing"
+    },
+    "talking": {
+        "file": "talking.gif",
+        "label": "Đang trả lời",
+        "view": "Góc 3/4 trái, cử chỉ bàn tay",
+        "action": "Mở lời, đưa tay giải thích, mỉm cười.",
+        "duration_ms": 1800,
+        "frames": 6,
+        "loop": true,
+        "source_type": "drawn keyframes, edited timing/framing"
+    },
+    "happy": {
+        "file": "happy.gif",
+        "label": "Vui vẻ",
+        "view": "Cận bán thân, chếch trái",
+        "action": "Cười rạng rỡ, nâng hai tay.",
+        "duration_ms": 1800,
+        "frames": 6,
+        "loop": true,
+        "source_type": "drawn keyframes, edited timing/framing"
+    },
+    "angry": {
+        "file": "angry.gif",
+        "label": "Giận dỗi",
+        "view": "Cận bán thân, chếch phải",
+        "action": "Phồng má và hừ nhẹ.",
+        "duration_ms": 1800,
+        "frames": 6,
+        "loop": true,
+        "source_type": "drawn keyframes, edited timing/framing"
+    },
+    "crying": {
+        "file": "crying.gif",
+        "label": "Khóc",
+        "view": "Chính diện, cận cảnh",
+        "action": "Rưng rưng, khóc rồi dịu lại.",
+        "duration_ms": 1800,
+        "frames": 6,
+        "loop": true,
+        "source_type": "drawn keyframes, edited timing/framing"
+    },
+    "shy": {
+        "file": "shy.gif",
+        "label": "Ngượng ngùng",
+        "view": "Qua vai, quay lưng về phải",
+        "action": "Bối rối với khay bánh, quay đi và nhìn lại.",
+        "duration_ms": 1800,
+        "frames": 6,
+        "loop": true,
+        "source_type": "drawn keyframes, edited timing/framing"
+    },
+    "love": {
+        "file": "love.gif",
+        "label": "Thả tim",
+        "view": "Góc 3/4 phải, trung cảnh",
+        "action": "Tạo trái tim bằng tay, cười dịu dàng.",
+        "duration_ms": 1800,
+        "frames": 6,
+        "loop": true,
+        "source_type": "drawn keyframes, edited timing/framing"
+    },
+    "surprised": {
+        "file": "surprised.gif",
+        "label": "Bất ngờ",
+        "view": "Góc 3/4 trái, trung cảnh",
+        "action": "Giật mình, mở to mắt và đưa tay lên.",
+        "duration_ms": 1800,
+        "frames": 6,
+        "loop": true,
+        "source_type": "drawn keyframes, edited timing/framing"
+    },
+    "confused": {
+        "file": "confused.gif",
+        "label": "Bối rối",
+        "view": "Chếch trái, cận cảnh với kính",
+        "action": "Cầm bút và bảng ghi chú, nghiêng nhẹ khi phân vân.",
+        "duration_ms": 1800,
+        "frames": 6,
+        "loop": true,
+        "source_type": "still artwork with subtle motion"
+    },
+    "apology": {
+        "file": "apology.gif",
+        "label": "Xin lỗi",
+        "view": "Góc nghiêng trái, trung cảnh",
+        "action": "Hạ mắt, cúi sâu xin lỗi rồi ngẩng lên.",
+        "duration_ms": 1800,
+        "frames": 6,
+        "loop": true,
+        "source_type": "drawn keyframes, edited timing/framing"
+    },
+    "grateful": {
+        "file": "grateful.gif",
+        "label": "Biết ơn",
+        "view": "Góc máy cao, toàn thân quỳ ngồi",
+        "action": "Mời trà bằng hai tay, gật đầu dịu dàng.",
+        "duration_ms": 1800,
+        "frames": 6,
+        "loop": true,
+        "source_type": "drawn keyframes, edited timing/framing"
+    },
+    "thank_you": {
+        "file": "thank_you.gif",
+        "label": "Cảm ơn",
+        "view": "Góc chếch phải, bàn tay đưa về trước",
+        "action": "Đưa tay thân thiện, mỉm cười ôm sách.",
+        "duration_ms": 1800,
+        "frames": 5,
+        "loop": true,
+        "source_type": "drawn keyframes, edited timing/framing"
+    },
+    "success": {
+        "file": "success.gif",
+        "label": "Hoàn thành nhiệm vụ",
+        "view": "Toàn thân, góc chuyển động",
+        "action": "Chạy tới, xoay chổi và tạo dáng tự tin.",
+        "duration_ms": 1800,
+        "frames": 5,
+        "loop": true,
+        "source_type": "drawn keyframes, edited timing/framing"
+    },
+    "wave": {
+        "file": "wave.gif",
+        "label": "Vẫy tay",
+        "view": "Chếch phải, trung cảnh",
+        "action": "Đưa tay vẫy, cười rồi hạ tay.",
+        "duration_ms": 1800,
+        "frames": 5,
+        "loop": true,
+        "source_type": "drawn keyframes, edited timing/framing"
+    },
+    "goodbye": {
+        "file": "goodbye.gif",
+        "label": "Tạm biệt",
+        "view": "Chếch trái, trung cảnh rộng",
+        "action": "Vẫy chào rồi cúi người tạm biệt.",
+        "duration_ms": 1800,
+        "frames": 6,
+        "loop": true,
+        "source_type": "drawn keyframes, edited timing/framing"
+    }
+}

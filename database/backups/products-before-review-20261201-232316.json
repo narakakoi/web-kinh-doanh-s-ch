@@ -1,0 +1,258 @@
+[
+    {
+        "id": 1,
+        "name": "Bạch Tuyết tốc độ - Tập 16",
+        "category": "Truyện tranh",
+        "details": "Tại Lilias, dịch cúm khiến công việc nghiên cứu của Shirayuki và Ryu thêm phần căng thẳng. Cả hai tiếp tục trưởng thành qua trải nghiệm ấy, trong khi Zen nhận một mệnh lệnh mới từ Izana.",
+        "price": "27000.00",
+        "image": "bachtuyettocdo.png"
+    },
+    {
+        "id": 2,
+        "name": "Bản giao hưởng của Nước",
+        "category": "Khác",
+        "details": "Tác phẩm khám phá vai trò của nước đối với sự sống, văn hóa và lịch sử qua nhiều góc nhìn. Nội dung cũng gợi mở suy nghĩ về việc trân trọng và bảo vệ nguồn nước.",
+        "price": "58500.00",
+        "image": "bangiaohuongcuanuoc.png"
+    },
+    {
+        "id": 3,
+        "name": "Dược sư tự sự - Tập 6",
+        "category": "Truyện tranh",
+        "details": "Miêu Miêu từng hành nghề dược sư ở phố hoa trước khi bị đưa vào cung đình, nơi kiến thức về dược liệu giúp cô lần theo những bí ẩn trong cung. Đây là phần giới thiệu tiền đề chung của bộ manga, không phải tóm tắt riêng tập 6.",
+        "price": "42300.00",
+        "image": "duocsutusu.png"
+    },
+    {
+        "id": 4,
+        "name": "Hôn nhân hạnh phúc của tôi - Tập 1",
+        "category": "Truyện tranh",
+        "details": "Miyo lớn lên trong sự ghẻ lạnh của gia đình và bị sắp đặt kết hôn với Kiyoka, một quân nhân mang tiếng lạnh lùng. Cuộc gặp gỡ ban đầu đầy dè dặt mở ra cơ hội để cả hai dần hiểu nhau và tìm kiếm một mái ấm.",
+        "price": "20000.00",
+        "image": "honnhanhahphuc.png"
+    },
+    {
+        "id": 5,
+        "name": "Jujutsu Kaisen - Tập 23",
+        "category": "Truyện tranh",
+        "details": "Itadori Yuji là một học sinh trung học có thể lực phi thường; cuộc đời cậu rẽ sang hướng khác sau khi vướng vào một vật bị nguyền rủa. Đây là phần giới thiệu tiền đề chung của bộ manga Chú thuật hồi chiến, không phải tóm tắt riêng tập 23.",
+        "price": "27000.00",
+        "image": "jujustukaisen23.png"
+    },
+    {
+        "id": 6,
+        "name": "Lời chào từ Moskva",
+        "category": "Tiểu thuyết",
+        "details": "Điệp viên James Bond trở thành mục tiêu của SMERSH trong một kế hoạch gài bẫy được chuẩn bị kỹ lưỡng. Sự xuất hiện của nữ điệp viên Tatiana Romanova khiến nhiệm vụ và lòng tin của Bond thêm phức tạp.",
+        "price": "10000.00",
+        "image": "moskva.jpg"
+    },
+    {
+        "id": 7,
+        "name": "Son Goal! - Tập 3",
+        "category": "Truyện tranh",
+        "details": "Sơn và Phong được gọi lên trại huấn luyện để chuẩn bị cho giải U15 châu Á. Trong lúc Phong quyết tâm giành suất thi đấu, Sơn tìm hiểu thêm về mẹ mình qua những câu chuyện của người thân. Cả hai phải đối mặt với thử thách để có cơ hội góp mặt trong đội tuyển.",
+        "price": "45000.00",
+        "image": "SonGoal.png"
+    },
+    {
+        "id": 8,
+        "name": "Sứ giả bốn mùa: Xứ diệu mùa xuân - Tập 2",
+        "category": "Tiểu thuyết",
+        "details": "Trong thế giới nơi bốn mùa được hình thành từ mùa đông, các sứ giả có nhiệm vụ đưa mùa đi theo dòng thời gian. Quyển 2 giới thiệu Hinagiku, sứ giả mùa xuân, cùng Sakura, kiếm sĩ đã thề bảo vệ cô; câu chuyện đặt họ trong một hành trình gắn với sứ mệnh và lời hẹn.",
+        "price": "126000.00",
+        "image": "sugia4mua.png"
+    },
+    {
+        "id": 9,
+        "name": "Thiên sứ nhà bên - Tập 8",
+        "category": "Tiểu thuyết",
+        "details": "Amane Fujimiya sống cạnh Shiina Mahiru, nữ sinh nổi tiếng nhất trường; một lần gặp nhau trong ngày mưa mở đầu cho mối gắn kết giữa hai người. Đây là tiền đề chung của bộ tiểu thuyết Thiên sứ nhà bên, không phải tóm tắt riêng tập 8.",
+        "price": "85500.00",
+        "image": "thien-su-nha-ben-tap-8.jpg"
+    },
+    {
+        "id": 10,
+        "name": "Thiên sứ nhà bên - Tập 2",
+        "category": "Tiểu thuyết",
+        "details": "Amane Fujimiya sống cạnh Shiina Mahiru, nữ sinh nổi tiếng nhất trường; một lần gặp nhau trong ngày mưa mở đầu cho mối gắn kết giữa hai người. Đây là tiền đề chung của bộ tiểu thuyết Thiên sứ nhà bên, không phải tóm tắt riêng tập 2.",
+        "price": "85500.00",
+        "image": "thiesunhaben.png"
+    },
+    {
+        "id": 16,
+        "name": "Đạo làm chồng đảm - Tập 15",
+        "category": "Truyện tranh",
+        "details": "Tatsu và những người thân cận đưa bé Anzu đi đào nghêu, nơi một cuộc gặp gỡ giữa hai đứa trẻ dẫn đến màn đối đầu bất ngờ giữa các gia đình yakuza. Bộ truyện khai thác sự tương phản hài hước giữa thế giới giang hồ và cuộc sống nội trợ.",
+        "price": "31500.00",
+        "image": "kd-book-01.png"
+    },
+    {
+        "id": 17,
+        "name": "Tokyo Aliens - Tập 9 (Tặng kèm Set Card)",
+        "category": "Truyện tranh",
+        "details": "Trong tập này, Tenkubashi tìm cách giải cứu Gunji khỏi tổ chức buôn bán người ngoài hành tinh. Cuộc giải cứu buộc cậu phải dựa vào những đầu mối nguy hiểm và liều mình tiến sâu vào thế giới ngầm.",
+        "price": "36000.00",
+        "image": "kd-book-02.jpg"
+    },
+    {
+        "id": 18,
+        "name": "45 chương mở đầu bộ truyện ngắn Doraemon - Tập 2",
+        "category": "Truyện tranh",
+        "details": "Tập sách tuyển chọn những truyện ngắn Doraemon do chính Fujiko F Fujio lựa chọn từ kho truyện của mình. Các câu chuyện kết hợp phát minh kỳ thú, tình bạn và những tình huống dí dỏm quen thuộc.",
+        "price": "49500.00",
+        "image": "kd-book-03.jpg"
+    },
+    {
+        "id": 19,
+        "name": "Về chuyện tôi chuyển sinh thành Slime - Tập 3 (Tặng kèm Quà độc quyền)",
+        "category": "Truyện tranh",
+        "details": "Rimuru đang tập kiểm soát sức mạnh mới thì nhận được tín hiệu cầu cứu từ những người đồng đội ở làng Goblin. Cuộc đối đầu với nhóm đối thủ bí ẩn mở ra thử thách lớn cho cậu và cộng đồng.",
+        "price": "40500.00",
+        "image": "kd-book-04.jpg"
+    },
+    {
+        "id": 20,
+        "name": "Thế giới xe cộ - Xe buýt trường - School bus",
+        "category": "Sách tham khảo",
+        "details": "Cuốn sách tranh song ngữ Việt - Anh giới thiệu xe buýt trường học qua hình ảnh và từ vựng đơn giản. Nội dung phù hợp để trẻ nhỏ vừa làm quen với phương tiện giao thông vừa học thêm tiếng Anh.",
+        "price": "22500.00",
+        "image": "kd-book-05.jpg"
+    },
+    {
+        "id": 21,
+        "name": "Ở đây có niềm vui - Tiệm hoa diệu kì",
+        "category": "Khác",
+        "details": "Chú Sói mở một tiệm hoa trong rừng và có thể hiểu ngôn ngữ của các loài hoa. Một chuyến giao hoa nhỏ trở thành câu chuyện dịu dàng về sự quan tâm và niềm vui được sẻ chia.",
+        "price": "40500.00",
+        "image": "kd-book-06.jpg"
+    },
+    {
+        "id": 22,
+        "name": "Khác biệt tuyệt vời - Cú nhỏ tìm bạn",
+        "category": "Khác",
+        "details": "Cú Nhỏ muốn thức ban ngày, trái với nếp sinh hoạt của cả họ nhà Cú. Câu chuyện theo chân bạn nhỏ trong hành trình tìm bạn và khơi gợi cách nhìn tích cực về những nét riêng của mỗi người.",
+        "price": "27000.00",
+        "image": "kd-book-07.jpg"
+    },
+    {
+        "id": 23,
+        "name": "Thủ thỉ cùng con - Nơi trái tim thuộc về (2025)",
+        "category": "Khác",
+        "details": "Cuốn sách tranh dùng những vần thơ ngắn và hình ảnh ấm áp để cùng trẻ trò chuyện về cảm giác thân thuộc của mái ấm gia đình. Nội dung hướng tới những khoảnh khắc gần gũi giữa cha mẹ và con.",
+        "price": "31500.00",
+        "image": "kd-book-08.png"
+    },
+    {
+        "id": 24,
+        "name": "Hà Nội băm sáu phố phường",
+        "category": "Khác",
+        "details": "Qua những trang ký giàu quan sát, Thạch Lam gợi lại vẻ duyên dáng của Hà Nội trong nếp sống và những điều bình dị thường ngày. Tác phẩm cũng dành nhiều sự chú ý đến món ăn và nét văn hóa phố phường.",
+        "price": "27000.00",
+        "image": "kd-book-09.jpg"
+    },
+    {
+        "id": 25,
+        "name": "Tôi đã trở thành nhà văn như thế nào",
+        "category": "Khác",
+        "details": "Cuốn sách nhìn lại hành trình Phùng Quán đến với nghề viết, từ tuổi trẻ nhiều trải nghiệm đến những năm tháng gắn bó với văn chương. Giọng kể chân thành giúp người đọc hiểu thêm về con người và sức bền sáng tạo của ông.",
+        "price": "49500.00",
+        "image": "kd-book-10.jpg"
+    },
+    {
+        "id": 26,
+        "name": "Cỏ lưu lạc",
+        "category": "Tiểu thuyết",
+        "details": "Sau biến cố khiến mình lạc mất cha mẹ, cô vịt nhỏ Bông Cỏ tìm đến một làng biển và kết bạn với những cư dân mới. Những chuyến khám phá và thử thách ở vùng đất ấy giúp cô dần trưởng thành, đồng thời tìm hiểu văn hóa địa phương.",
+        "price": "58500.00",
+        "image": "kd-book-11.jpg"
+    },
+    {
+        "id": 27,
+        "name": "Charlie và nhà máy sôcôla",
+        "category": "Tiểu thuyết",
+        "details": "Charlie Bucket giành được tấm Vé Vàng để thăm nhà máy sôcôla kỳ lạ của Willy Wonka. Chuyến tham quan mở ra hàng loạt điều bất ngờ trong thế giới sáng tạo của nhà văn Roald Dahl.",
+        "price": "54000.00",
+        "image": "kd-book-12.jpg"
+    },
+    {
+        "id": 28,
+        "name": "Hai vạn dặm dưới biển",
+        "category": "Tiểu thuyết",
+        "details": "Một đoàn thám hiểm ra khơi truy tìm sinh vật bí ẩn đang khiến tàu thuyền gặp nguy hiểm. Cuộc hành trình đưa họ lên chiếc tàu ngầm của thuyền trưởng Nemo và khám phá những bí mật dưới đại dương.",
+        "price": "89100.00",
+        "image": "kd-book-13.jpg"
+    },
+    {
+        "id": 29,
+        "name": "Bà ngoại trên cây táo",
+        "category": "Tiểu thuyết",
+        "details": "Andi buồn vì nghĩ rằng mình là đứa trẻ duy nhất không có bà, cho đến khi một người bà bất ngờ xuất hiện trên cây táo. Những chuyến phiêu lưu cùng bà giúp cậu khám phá nhiều miền đất và mở lòng với những mối quan hệ mới.",
+        "price": "45000.00",
+        "image": "kd-book-14.jpg"
+    },
+    {
+        "id": 30,
+        "name": "Kĩ năng vàng cho học sinh trung học - Học cách trưởng thành",
+        "category": "Sách tham khảo",
+        "details": "Cuốn sách đồng hành cùng tuổi mới lớn khi các em đối diện thay đổi tâm lý, việc học và các mối quan hệ. Nội dung gợi ý cách hiểu bản thân và ứng phó với những vướng mắc thường gặp trên hành trình trưởng thành.",
+        "price": "41400.00",
+        "image": "kd-book-15.jpg"
+    },
+    {
+        "id": 31,
+        "name": "Khéo khôn với tiền - Tránh những ưu phiền - Tập 1 - Hiểu về Tiền",
+        "category": "Sách tham khảo",
+        "details": "Tập truyện tranh giới thiệu những khái niệm tài chính căn bản bằng tình huống gần gũi với gia đình Việt. Người đọc được làm quen với tiền và cách suy nghĩ có trách nhiệm khi sử dụng tiền.",
+        "price": "106200.00",
+        "image": "kd-book-16.jpg"
+    },
+    {
+        "id": 32,
+        "name": "Bí ẩn thế giới loài vật - Cá",
+        "category": "Sách tham khảo",
+        "details": "Cuốn sách tranh tập hợp thông tin thú vị về các loài cá và những đặc điểm ít người biết trong thế giới tự nhiên. Hình thức trình bày hướng tới bạn đọc nhỏ tuổi yêu thích khám phá động vật.",
+        "price": "45000.00",
+        "image": "kd-book-17.jpg"
+    },
+    {
+        "id": 33,
+        "name": "Các triều đại Việt Nam",
+        "category": "Sách tham khảo",
+        "details": "Tác phẩm lần theo sự tiếp nối của các triều đại và vua chúa Việt Nam từ thời dựng nước đến cuối chế độ quân chủ. Cách sắp xếp theo dòng triều đại giúp người đọc có cái nhìn khái quát về lịch sử chính trị của đất nước.",
+        "price": "108000.00",
+        "image": "kd-book-18.jpg"
+    },
+    {
+        "id": 34,
+        "name": "Lược sử nước Việt bằng tranh",
+        "category": "Sách tham khảo",
+        "details": "Cuốn sách kể lại những chặng đường lớn của lịch sử Việt Nam bằng hình ảnh và lời dẫn cô đọng. Tác phẩm kết nối các dấu mốc từ buổi đầu dựng nước với những biến chuyển về sau.",
+        "price": "126000.00",
+        "image": "kd-book-19.jpg"
+    },
+    {
+        "id": 35,
+        "name": "Tranh truyện lịch sử Việt Nam - Lê Quý Đôn",
+        "category": "Sách tham khảo",
+        "details": "Tập truyện tranh giới thiệu cuộc đời và dấu ấn học thuật của Lê Quý Đôn qua lối kể dành cho bạn đọc nhỏ tuổi. Đây là một đầu sách trong bộ tranh truyện về các nhân vật lịch sử Việt Nam.",
+        "price": "18000.00",
+        "image": "kd-book-20.jpg"
+    },
+    {
+        "id": 38,
+        "name": "555",
+        "category": "Giáo trình",
+        "details": "111",
+        "price": "1000.00",
+        "image": "Bang_2_3_Thao_tac_hoa_11_bien_SPayLater.png"
+    },
+    {
+        "id": 39,
+        "name": "Con trai tôi hình như là gay - Tập 5",
+        "category": "Truyện tranh",
+        "details": "Tôi tên Tomoko, bình thường tôi sống cùng hai con trai. Tôi nghĩ đứa lớn Hiroki nhà mình có thể là gay. Hằng ngày Hiroki vẫn sinh hoạt câu lạc bộ cùng cậu bạn Daigo nó rất thích, dạo gần đây hai đứa còn tập nhảy nữa. Mà hình như có chuyện gì đó đã xảy ra giữa Hiroki và cô bé Asumi khoá dưới thầm mến thằng bé thì phải…?\r\nĐúng lúc này, người chồng đi làm xa của tôi quay về, gia đình bốn người chúng tôi lại cùng nhau chung sống. Trong thế giới xoay vần đến chóng mặt, các con trai tôi đang ngày một trưởng thành. Là một người mẹ, tôi băn khoăn không biết nên đối xử với chúng ra sao. Liệu tôi có nên can thiệp thay vì chỉ đứng nhìn như trước?\r\n“Con trai tôi hình như là gay. Dù sự thật có phải là vậy hay không thì tôi vẫn mong cậu con trai đáng yêu của mình được hạnh phúc.”\r\nĐây là tập 5 và cũng là tập cuối cùng câu chuyện của người mẹ luôn hướng về gia đình mình với ánh mắt ngập tràn tình yêu thương.\r\n\r\n• Nhà xuất bản: NXB Kim Đồng\r\n• Hình thức: Bìa mềm, in màu sắc nét.",
+        "price": "32000.00",
+        "image": "5-3a48cc8653544d1789bc6e841c714c8f.webp"
+    }
+]

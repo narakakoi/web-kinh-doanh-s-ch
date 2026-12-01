@@ -17,6 +17,8 @@
   const recommendGrid = root.querySelector('.bb-recommend-grid');
   const tabs = [...root.querySelectorAll('.bb-tab')];
   let busy = false;
+  const busyMessage = 'Hiện mình đang bận, chưa thể nói chuyện với bạn được. Bạn đợi mình một chút rồi nhắn lại nhé.';
+  const expressions = new Set(['angry', 'apology', 'bow', 'confused', 'crying', 'formal_greeting', 'goodbye', 'grateful', 'happy', 'idle', 'listening', 'love', 'shy', 'success', 'surprised', 'talking', 'thank_you', 'thinking', 'wave', 'welcome']);
 
   const money = value => value === null || value === undefined ? 'Liên hệ' : new Intl.NumberFormat('vi-VN').format(Number(value)) + ' ' + currency;
   const element = (tag, cls, text) => {
@@ -26,8 +28,20 @@
     return el;
   };
 
-  function addMessage(text, type = 'bot') {
-    const bubble = element('div', 'bb-message ' + (type === 'user' ? 'bb-user' : 'bb-bot'), text);
+  function addMessage(text, type = 'bot', emotion = '', position = 'after') {
+    const bubble = element('div', 'bb-message ' + (type === 'user' ? 'bb-user' : 'bb-bot'));
+    if (type !== 'user' && expressions.has(emotion)) {
+      const gif = document.createElement('img');
+      gif.className = 'bb-expression ' + (position === 'before' ? 'bb-expression-before' : 'bb-expression-after');
+      gif.src = base + '/assets/syaoran/' + emotion + '.gif?v=' + encodeURIComponent(root.dataset.expressionVersion || '1800');
+      gif.alt = 'Syaoran Maid';
+      gif.width = 60;
+      gif.height = 60;
+      gif.loading = 'lazy';
+      gif.onerror = () => gif.remove();
+      bubble.appendChild(gif);
+    }
+    bubble.appendChild(element('span', 'bb-message-text', text));
     messages.appendChild(bubble);
     messages.scrollTop = messages.scrollHeight;
     return bubble;
@@ -74,7 +88,7 @@
 
   async function request(path, body, keepalive = false) {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 40000);
+    const timeout = setTimeout(() => controller.abort(), 90000);
     try {
       const response = await fetch(base + path, {
         method: body === undefined ? 'GET' : 'POST',
@@ -85,11 +99,11 @@
         keepalive
       });
       const data = await response.json().catch(() => null);
-      if (!data || typeof data !== 'object') throw new Error('Máy chủ chưa trả về dữ liệu hợp lệ. Bạn vui lòng thử lại.');
-      if (!response.ok || data.ok === false) throw new Error(data.error || 'Có lỗi khi kết nối máy chủ.');
+      if (!data || typeof data !== 'object') throw new Error(busyMessage);
+      if (!response.ok || data.ok === false) throw new Error(data.error || data.answer || busyMessage);
       return data;
     } catch (error) {
-      if (error.name === 'AbortError') throw new Error('Chatbot phản hồi chậm. Bạn vui lòng thử lại.');
+      if (error.name === 'AbortError' || error instanceof TypeError) throw new Error(busyMessage);
       throw error;
     } finally {
       clearTimeout(timeout);
@@ -142,22 +156,28 @@
     input.value = '';
     busy = true;
     sendBtn.disabled = true;
-    const waiting = addMessage('BookBot đang tìm sách phù hợp...', 'bot');
+    const waiting = addMessage('Đợi mình xem một chút nhé…', 'bot', 'thinking', 'before');
     waiting.classList.add('bb-thinking');
     try {
       const data = await request('/api/chat.php', { message });
       waiting.remove();
-      addMessage(data.answer || 'Mình chưa có câu trả lời phù hợp.');
+      const reply = addMessage(data.answer || busyMessage, 'bot', data.emotion || 'talking', data.gif_position);
       if (Array.isArray(data.products) && data.products.length) {
-        addMessage('Sản phẩm có thể phù hợp:', 'bot');
         const holder = element('div', 'bb-recommend-grid bb-chat-products');
-        data.products.forEach(product => holder.appendChild(productCard(product)));
+        holder.appendChild(productCard(data.products[0]));
+        if (data.products.length > 1) {
+          const more = element('details', 'bb-more-products');
+          more.appendChild(element('summary', '', 'Xem thêm ' + (data.products.length - 1) + ' cuốn'));
+          data.products.slice(1).forEach(product => more.appendChild(productCard(product)));
+          holder.appendChild(more);
+        }
         messages.appendChild(holder);
-        messages.scrollTop = messages.scrollHeight;
       }
+      // Giữ câu trả lời trong tầm mắt, không cuộn thẳng xuống cuối các thẻ sách.
+      messages.scrollTop += reply.getBoundingClientRect().top - messages.getBoundingClientRect().top - 12;
     } catch (error) {
       waiting.remove();
-      addMessage(error.message || 'Không thể kết nối chatbot. Vui lòng thử lại.');
+      addMessage(error.message || busyMessage, 'bot', 'apology', 'before');
     } finally {
       busy = false;
       sendBtn.disabled = false;
@@ -181,7 +201,12 @@
     tabs[next].focus();
   }));
   form.addEventListener('submit', event => { event.preventDefault(); sendMessage(input.value); });
-  root.querySelectorAll('[data-prompt]').forEach(button => button.addEventListener('click', () => sendMessage(button.dataset.prompt)));
+  root.querySelectorAll('[data-prompt]').forEach(button => button.addEventListener('click', () => {
+    if (busy) return;
+    const morePrompts = root.querySelector('.bb-more-prompts');
+    if (morePrompts) morePrompts.open = false;
+    sendMessage(button.dataset.prompt);
+  }));
   window.BookBot = window.BookBot || {};
   window.BookBot.track = track;
   window.BookBot.refreshRecommendations = loadRecommendations;

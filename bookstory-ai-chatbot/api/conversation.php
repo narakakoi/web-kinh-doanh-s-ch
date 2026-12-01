@@ -1,0 +1,326 @@
+<?php
+declare(strict_types=1);
+
+const BB_BUSY_MESSAGE = 'Hiện mình đang bận, chưa thể nói chuyện với bạn được. Bạn đợi mình một chút rồi nhắn lại nhé.';
+const BB_CLARIFY_MESSAGE = 'Mình chưa hiểu, bạn có thể nói lại không?';
+
+/** Bộ nhớ/cache chỉ thuộc phiên và tài khoản hiện tại, tự hết hạn sau 30 phút. */
+function &bb_conversation(): array
+{
+    $owner = bb_user_id();
+    if (($_SESSION['syaoran']['owner'] ?? null) !== $owner || time() - ($_SESSION['syaoran']['updated'] ?? 0) > 1800) {
+        $_SESSION['syaoran'] = ['owner' => $owner, 'turns' => [], 'cache' => [], 'choices' => []];
+    }
+    $_SESSION['syaoran']['updated'] = time();
+    return $_SESSION['syaoran'];
+}
+
+function bb_phrase(string $key, array $phrases): string
+{
+    $state = &bb_conversation();
+    $index = $state['choices'][$key] ?? 0;
+    $state['choices'][$key] = $index + 1;
+    return $phrases[$index % count($phrases)];
+}
+
+function bb_short_reply(string $text, int $limit = 280): string
+{
+    $text = trim(preg_replace('/\s+/u', ' ', strip_tags($text)) ?? '');
+    if (mb_strlen($text) <= $limit) return $text;
+    $part = mb_substr($text, 0, $limit - 1);
+    $end = mb_strrpos($part, ' ');
+    return rtrim($end === false ? $part : mb_substr($part, 0, $end), ',;: ') . '…';
+}
+
+/** Bỏ token trang trí riêng lẻ trong lời nhắn tiếng Việt, giữ nguyên bản trên UI. */
+function bb_model_text(string $text): string
+{
+    $tokens = preg_split('/\s+/u', trim($text), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    $words = array_filter($tokens, fn($token) => preg_match('/[a-zA-Z0-9\x{00C0}-\x{024F}\x{1E00}-\x{1EFF}]/u', $token));
+    // Nội dung ngôn ngữ khác không có từ Latin vẫn được chuyển nguyên vẹn.
+    return $words ? implode(' ', $words) : $text;
+}
+
+/** Một nét biểu cảm ở tối đa mỗi ba lượt vui vẻ; giữ nguyên lời an ủi và dữ kiện. */
+function bb_expressive_reply(string $answer, string $emotion, string $status): string
+{
+    $answer = bb_short_reply($answer);
+    if ($status !== 'ready' || !in_array($emotion, ['welcome', 'happy', 'shy', 'thank_you', 'goodbye'], true)) return $answer;
+    // Không thêm vào giá/tồn kho, hoặc câu đã có biểu cảm do model viết.
+    if (preg_match('/\d|giá|tồn kho|hết hàng|[♡♥❥ღᥫᩣᰔᩚ✧]|[（(][^()（）]{1,32}[)）]/u', $answer)) return $answer;
+    $state = &bb_conversation();
+    $turn = $state['choices']['expression_turn'] ?? 0;
+    $state['choices']['expression_turn'] = $turn + 1;
+    if ($turn % 3 !== 0) return $answer;
+    $marks = match ($emotion) {
+        'welcome' => ['(｡•ᴗ•｡)', 'ღ'],
+        'shy' => ['(⁄ ⁄•⁄ω⁄•⁄ ⁄)', '♡'],
+        'thank_you' => ['♡', '(´｡• ᵕ •｡`)'],
+        'goodbye' => ['(｡•ᴗ•｡)ﾉ', '♡'],
+        default => ['(｡•̀ᴗ-)✧', '♡'],
+    };
+    $mark = bb_phrase('expression_' . $emotion, $marks);
+    return bb_short_reply($answer, 280 - mb_strlen($mark) - 1) . ' ' . $mark;
+}
+
+function bb_maid_reply(string $message, string $answer, array $products = [], string $emotion = 'talking', string $source = 'rules', string $status = 'ready'): array
+{
+    $state = &bb_conversation();
+    $answer = bb_expressive_reply($answer, $emotion, $status);
+    $state['turns'][] = ['user' => mb_substr($message, 0, 180), 'assistant' => $answer, 'mode' => $products ? 'books' : ($state['mode'] ?? 'rules')];
+    $state['turns'] = array_slice($state['turns'], -4);
+    return [
+        'ok' => true,
+        'answer' => $answer,
+        'products' => array_map(fn($row) => bb_format_product($row, $row['_reason'] ?? null), $products),
+        'ai_enabled' => in_array($source, ['model', 'cache'], true),
+        'response_source' => $source,
+        'service_status' => $status,
+        'retry_after' => $status === 'busy' ? max(1, ($state['busy_until'] ?? time() + 20) - time()) : 0,
+        'emotion' => $emotion,
+        'gif_position' => in_array($emotion, ['welcome', 'listening', 'apology', 'confused'], true) ? 'before' : 'after',
+    ];
+}
+
+/** Chỉ nối chủ đề khi khách dùng đại từ/câu hỏi nối tiếp, không áp sang chủ đề mới. */
+function bb_resolve_subject(string $message): array
+{
+    $state = &bb_conversation();
+    $text = bb_normalize_text($message);
+    // Bỏ ngân sách trước khi chuẩn hóa: 200.000 không được biến thành "200 000"
+    // rồi để sót "000" thành từ khóa tìm tên sách.
+    $withoutBudget = bb_normalize_text(preg_replace(bb_budget_pattern(), ' ', bb_fold_text($message)) ?? $message);
+    $searchMessage = preg_replace('/\b(?:(?:toi|minh|em|be)\s+)?\d+\s*tuoi\b|\b(?:toi|minh|em) la (?:sinh vien|hoc sinh|nhan vien|nguoi di lam)\b/', ' ', $withoutBudget) ?? $withoutBudget;
+    $terms = bb_search_terms($searchMessage);
+    $referent = preg_match('/cuon (nay|do|kia)|quyen (nay|do)|sach (nay|do)|truyen (nay|do)|con (nay|do)|noi (lai|cach khac)|ke them/', $text) === 1;
+    $shortFollowup = !$terms && (bb_parse_budget($message) !== null || preg_match('/gia|bao nhieu|con hang|ton kho|re hon|noi dung|tom tat|the loai/', $text));
+    if (!empty($state['subject']) && ($referent || $shortFollowup)) {
+        $clean = preg_replace('/\b(?:cuon|quyen|sach|truyen|con) (?:nay|do|kia)\b/', '', $text) ?? $text;
+        // Có từ khóa chủ đề mới thì không dùng chủ đề cũ, kể cả khi có chữ “cuốn này”.
+        if ($referent && bb_search_terms($clean) && !preg_match('/noi (lai|cach khac)|ke them/', $text)) return [$message, false];
+        return [$state['subject'], true];
+    }
+    return [implode(' ', $terms), false];
+}
+
+function bb_remembered_products(?float $budget, bool $includeUnavailable = false): array
+{
+    $state = &bb_conversation();
+    $id = (int)($state['product_ids'][0] ?? 0);
+    if ($id <= 0) return [];
+    $where = bb_col('id', 'p') . ' = :id';
+    $params = [':id' => $id];
+    if ($budget !== null) { $where .= ' AND ' . bb_col('price', 'p') . ' <= :budget'; $params[':budget'] = $budget; }
+    $stock = bb_col('stock', 'p');
+    if ($stock !== null && !$includeUnavailable) $where .= ' AND (' . $stock . ' > 0 OR ' . $stock . ' IS NULL)';
+    $stmt = bb_db()->prepare('SELECT ' . bb_product_select('p') . ' FROM ' . bb_table('product_table') . ' p WHERE ' . $where);
+    $stmt->execute($params);
+    return $stmt->fetchAll();
+}
+
+/** Không có từ chỉ sách: chỉ nhận tên sách rõ ràng, tránh "ai" khớp "Kaisen". */
+function bb_named_books(array $products, string $subject): array
+{
+    $nameQuery = bb_normalize_text($subject);
+    return array_values(array_filter($products, function ($product) use ($nameQuery) {
+        $name = bb_normalize_text((string)$product['name']);
+        return $nameQuery !== '' && ($nameQuery === $name || (count(explode(' ', $nameQuery)) >= 2 && str_starts_with($name, $nameQuery . ' ')));
+    }));
+}
+
+function bb_chat_reply(string $message): array
+{
+    $state = &bb_conversation();
+    $text = bb_normalize_text($message);
+    $state['mode'] = 'rules';
+    unset($state['social_kind'], $state['profile']); // Xóa phân loại tâm sự cũ trong phiên.
+    // Chỉ lời chào độc lập dùng mẫu nhanh; không phân loại hay soạn mẫu tâm sự.
+    $greeting = bb_normalize_text(bb_model_text($message));
+    if (preg_match('/^(?:(?:xin )?chao(?: ban| syaoran| maid| bookbot)?|hi|hello|hey)(?: (?:uwu|owo))*$/', $greeting)) {
+        $state['mode'] = 'social';
+        return bb_maid_reply($message, bb_phrase('maid_greeting', [
+            'Bạn đến rồi à? Mình chừa sẵn một chỗ cho bạn rồi… tình cờ thôi đấy. Ngồi xuống nghỉ một chút nhé.',
+            'Chào bạn, Syaoran Maid đây. Thấy bạn ghé thì mình cũng hơi vui… một chút thôi nhé. Hôm nay bạn thế nào?',
+            'M-mình đang đợi bạn ghé đấy… À, chào bạn! Muốn tìm sách hay ngồi kể chuyện một chút, mình đều nghe nhé.',
+            'Bạn ghé đúng lúc thật. Mình vừa chuẩn bị một góc yên tĩnh… cũng có nghĩ đến bạn một chút. Chào mừng bạn nhé!',
+        ]), [], 'welcome');
+    }
+    $serviceRequest = preg_match('/giao hang|van chuyen|\bship\b|thanh toan|tra tien|chuyen khoan|\bcod\b|doi tra|hoan tien|tra hang|doi sach|lien he|hotline|cham soc khach hang/', $text);
+    $faq = $serviceRequest ? bb_faq_context($message) : [];
+    if ($faq) return bb_maid_reply($message, 'Để mình xem giúp nhé. ' . implode(' ', array_values($faq)), [], 'bow');
+    $explicitBook = bb_is_book_related($message) || preg_match('/cuon|quyen|ngan sach/', $text);
+    if ($explicitBook && preg_match('/cho (be|tre|con)|thieu nhi/', $text) && preg_match('/\d+ tuoi/', $text) && !preg_match('/tranh|lich su|dong vat|khoa hoc|co tich/', $text)) {
+        return bb_maid_reply($message, 'Bạn nhỏ thích chủ đề nào: động vật, truyện tranh hay lịch sử? Danh mục chưa có độ tuổi khuyến nghị, nên mình sẽ hỏi kỹ trước khi gợi ý nhé.', [], 'listening');
+    }
+
+    [$subject, $followup] = bb_resolve_subject($message);
+    $budget = bb_parse_budget($message);
+    $intent = bb_is_book_content_question($message) ? 'content' : 'recommend';
+    if (preg_match('/\bgia\b|bao nhieu|\btien\b/', $text)) $intent = 'price';
+    if (preg_match('/con hang|het hang|ton kho|co san/', $text)) $intent = 'stock';
+    if (preg_match('/tac gia|ai viet/', $text)) $intent = 'author';
+    if (bb_is_book_genre_question($message)) $intent = 'genre';
+    if ($followup && preg_match('/noi (lai|cach khac)|ke them/', $text)) $intent = $state['intent'] ?? 'content';
+    $generic = $subject === '' && ($explicitBook || preg_match('/goi y|de xuat|nen doc|nen mua|gioi thieu/', $text));
+    if ($intent === 'genre' && $subject === '') return bb_maid_reply($message, 'Góc sách hiện có: ' . implode(', ', bb_product_categories()) . '. Bạn thích thể loại nào để mình chọn cùng nhé?', [], 'happy');
+    if ($intent === 'content' && $subject === '') return bb_maid_reply($message, 'Bạn muốn nghe về cuốn nào? Cho mình tên sách nhé, mình sẽ xem mô tả trong danh mục cho bạn.', [], 'thinking');
+
+    $products = $followup ? bb_remembered_products($budget) : ($subject !== '' || $budget !== null ? bb_search_products($subject, 3, $budget) : []);
+    if ($generic && $budget === null) $products = bb_recommend_rows(3);
+    if (!$explicitBook && $budget === null && !$followup) $products = bb_named_books($products, $subject);
+    if (!$products) {
+        $unavailable = $followup ? bb_remembered_products($budget, true) : ($subject !== '' ? bb_search_products($subject, 1, $budget, true) : []);
+        if (!$explicitBook && $budget === null && !$followup) $unavailable = bb_named_books($unavailable, $subject);
+        unset($state['subject'], $state['product_ids']);
+        if ($unavailable && isset($unavailable[0]['stock']) && (int)$unavailable[0]['stock'] <= 0) {
+            return bb_maid_reply($message, 'Mình tìm thấy “' . $unavailable[0]['name'] . '”, nhưng cuốn này hiện hết hàng rồi. Bạn muốn mình tìm sách cùng thể loại không?', [], 'apology');
+        }
+        if ($explicitBook || $budget !== null) return bb_maid_reply($message, bb_phrase('missing', ['Mình chưa tìm thấy sách khớp yêu cầu trong danh mục hiện tại. Bạn gửi lại tên sách hoặc đổi thể loại, ngân sách để mình tìm cùng nhé.', 'Tiếc quá, quầy sách hiện chưa có kết quả phù hợp. Bạn muốn thử một tên sách hay mức giá khác không?']), [], 'apology');
+        $state['mode'] = 'social';
+        $generated = bb_persona_answer($message, [], 'social');
+        return bb_maid_reply($message, $generated['answer'] ?? BB_BUSY_MESSAGE, [], $generated['emotion'] ?? 'apology', $generated['source'] ?? 'rules', $generated ? 'ready' : 'busy');
+    }
+
+    $state['subject'] = $subject !== '' ? $subject : (string)$products[0]['name'];
+    $state['intent'] = $intent;
+    $state['product_ids'] = array_column($products, 'id');
+    $first = $products[0];
+    $name = '“' . $first['name'] . '”';
+    if ($intent === 'price') {
+        $price = is_numeric($first['price'] ?? null) ? number_format((float)$first['price'], 0, ',', '.') . ' ₫' : null;
+        $answer = $price === null ? 'Danh mục chưa có giá cho ' . $name . '. Mình không đoán giá đâu; bạn liên hệ cửa hàng giúp mình nhé.' : bb_phrase('price', [$name . ' có giá ' . $price . ' nhé. Mình để thẻ sách ngay bên dưới để bạn xem tiện hơn.', 'Mình kiểm tra rồi: ' . $price . ' cho ' . $name . '. Vừa ý bạn chứ?']);
+        return bb_maid_reply($message, $answer, $products, 'success');
+    }
+    if ($intent === 'stock') {
+        $answer = !isset($first['stock']) ? bb_phrase('stock_unknown', ['Danh mục chưa cập nhật tồn kho của ' . $name . '. Bạn hỏi cửa hàng xác nhận giúp mình nhé, mình không muốn hứa nhầm với bạn.', 'Mình tìm thấy ' . $name . ', nhưng chưa có số lượng tồn kho. Để chắc chắn, bạn xác nhận với cửa hàng trước khi đặt nhé.']) : $name . ' hiện còn ' . (int)$first['stock'] . ' cuốn theo danh mục nhé.';
+        return bb_maid_reply($message, $answer, $products, 'thinking');
+    }
+    if ($intent === 'author') return bb_maid_reply($message, 'Danh mục chưa có thông tin tác giả riêng cho ' . $name . '. Mình chỉ xác nhận được nội dung trên thẻ sách, không đoán tên tác giả đâu nhé.', $products, 'thinking');
+    if ($intent === 'genre') return bb_maid_reply($message, bb_phrase('genre', [$name . ' nằm trong thể loại ' . $first['category'] . ' nhé. Bạn thường thích đọc dòng sách này à?', 'Mình kiểm tra thẻ sách rồi: ' . $first['category'] . '. Nếu hợp gu, mình cùng bạn xem tiếp nhé.']), $products, 'happy');
+    if ($intent === 'content' && trim(strip_tags((string)($first['description'] ?? ''))) === '') return bb_maid_reply($message, 'Cuốn này chưa có mô tả nội dung trong danh mục. Mình không muốn kể sai cho bạn; bạn xem thông tin ở trang sách hoặc hỏi cửa hàng nhé.', $products, 'confused');
+
+    $generated = bb_persona_answer($message, $products, $intent);
+    if (!$generated) return bb_maid_reply($message, BB_BUSY_MESSAGE, $products, 'apology', 'rules', 'busy');
+    return bb_maid_reply($message, $generated['answer'], $products, $intent === 'content' ? 'talking' : 'happy', $generated['source']);
+}
+
+/** Cache ý trả lời, không cache giá/tồn kho: mỗi request luôn đọc lại sản phẩm. */
+function bb_persona_answer(string $message, array $products, string $intent): ?array
+{
+    global $config;
+    $state = &bb_conversation();
+    if (($state['busy_until'] ?? 0) > time()) return null;
+    $facts = array_map(fn($row) => ['name' => (string)$row['name'], 'description' => mb_substr(strip_tags((string)($row['description'] ?? '')), 0, 320), 'category' => (string)($row['category'] ?? '')], array_slice($products, 0, 2));
+    // Loại điểm xếp hạng khỏi fingerprint để cùng sách/cùng dữ kiện dùng được cache.
+    $snapshot = array_map(fn($row) => array_intersect_key($row, array_flip(['id', 'name', 'description', 'category', 'price', 'stock'])), $products);
+    $modelMessage = bb_model_text($message);
+    $history = !$products ? array_slice(array_values(array_filter($state['turns'], fn($turn) => ($turn['mode'] ?? '') === 'social' && bb_model_text($turn['user']) !== $modelMessage && $turn['assistant'] !== BB_CLARIFY_MESSAGE && $turn['assistant'] !== BB_BUSY_MESSAGE)), -2) : [];
+    $signature = hash('sha256', json_encode([$intent, $snapshot, $products ? null : $modelMessage, $history, $config['persona_prompt'] ?? '', $config['ollama']['model'] ?? '', $config['ollama']['endpoint'] ?? '', 'maid-ai-routing-v3'], JSON_UNESCAPED_UNICODE));
+    foreach ($state['cache'] as $key => $item) if ($item['expires'] < time()) unset($state['cache'][$key]);
+    if (isset($state['cache'][$signature])) {
+        $cached = &$state['cache'][$signature];
+        $index = $cached['next'] % count($cached['replies']);
+        $answer = $cached['replies'][$index];
+        $cached['next']++;
+        return ['answer' => $answer, 'source' => $cached['ai'][$index] ? 'cache' : 'catalog_cache', 'emotion' => $cached['emotion'] ?? 'talking'];
+    }
+    $ai = $config['ollama'] ?? [];
+    if (!function_exists('curl_init')) return null;
+    $headers = ['Content-Type: application/json', 'ngrok-skip-browser-warning: 1'];
+    if (trim((string)($ai['api_key'] ?? '')) !== '') $headers[] = 'Authorization: Bearer ' . trim((string)$ai['api_key']);
+    $persona = (string)($config['persona_prompt'] ?? 'Bạn là Syaoran Maid của BookStory. Xưng mình, gọi bạn; dịu dàng, hơi tsundere. Viết tiếng Việt tự nhiên và quan tâm đến người đang trò chuyện.');
+    if ($products) {
+        $system = $persona . ' Chỉ dùng dữ liệu sách được cung cấp, không dùng kiến thức ngoài, không nói giá hay tồn kho. Trả JSON replies gồm hai cách nói khác nhau. Không tự giới thiệu.';
+        $user = "Dữ liệu sách:\n" . json_encode($facts, JSON_UNESCAPED_UNICODE) . "\nYêu cầu: " . ($intent === 'content' ? 'Tóm tắt mô tả, không thêm tình tiết.' : 'Gợi ý một cuốn trong dữ liệu, giữ đúng tên sách.') . "\nKhách hỏi: " . $message;
+        $messages = [['role' => 'system', 'content' => $system], ['role' => 'user', 'content' => $user]];
+        $format = ['type' => 'object', 'properties' => ['replies' => ['type' => 'array', 'items' => ['type' => 'string'], 'minItems' => 2, 'maxItems' => 2]], 'required' => ['replies']];
+    } else {
+        $system = $persona . ' Tự hiểu ý và cảm xúc từ lời mới cùng lịch sử hội thoại để trò chuyện, không ép quay lại mua sách. Tôn trọng khi bạn muốn dừng. Không gán gu theo tuổi/giới. Nếu hỏi tư vấn mua sản phẩm khác hoặc thông tin ngoài phạm vi cửa hàng và giao tiếp cá nhân, từ chối nhẹ nhàng. Không bịa số liệu hay chính sách web. understood=true khi lời nhắn có nghĩa, dù bạn chưa biết nguyên nhân hay chi tiết; hãy phản hồi phần đã hiểu rồi hỏi thêm nhẹ nhàng nếu cần. Chỉ đặt understood=false khi lời nhắn vô nghĩa hoặc thật sự không xác định được ý, và trả đúng: ' . BB_CLARIFY_MESSAGE . ' Ký tự trang trí không làm thay đổi ý câu. emotion thể hiện thái độ đáp của trợ lý: listening khi lắng nghe/thấu hiểu, confused chỉ khi chưa hiểu ý. Trả JSON với understood (boolean), emotion (tên GIF phù hợp), replies (hai lời đáp khác cách nói).';
+        $messages = [['role' => 'system', 'content' => $system]];
+        foreach ($history as $turn) {
+            $messages[] = ['role' => 'user', 'content' => bb_model_text($turn['user'])];
+            $messages[] = ['role' => 'assistant', 'content' => $turn['assistant']];
+        }
+        $messages[] = ['role' => 'user', 'content' => $modelMessage];
+        $format = ['type' => 'object', 'properties' => [
+            'understood' => ['type' => 'boolean'],
+            'emotion' => ['type' => 'string', 'enum' => ['welcome', 'happy', 'shy', 'listening', 'talking', 'thank_you', 'goodbye', 'confused', 'apology', 'thinking']],
+            'replies' => ['type' => 'array', 'items' => ['type' => 'string'], 'minItems' => 2, 'maxItems' => 2],
+        ], 'required' => ['understood', 'emotion', 'replies']];
+    }
+    $payload = ['model' => $ai['model'] ?? 'qwen3.5:4b', 'messages' => $messages, 'stream' => false, 'think' => false, 'keep_alive' => '30m',
+        'format' => $format,
+        'options' => ['num_ctx' => 4096, 'num_predict' => (int)($ai['num_predict'] ?? 240), 'temperature' => $products ? 0.45 : 0.3]];
+    $handle = curl_init((string)($ai['endpoint'] ?? 'http://127.0.0.1:11434/api/chat'));
+    curl_setopt_array($handle, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $headers, CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE), CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => min(60, (int)($ai['timeout_seconds'] ?? 45))]);
+    $raw = curl_exec($handle);
+    $status = (int)curl_getinfo($handle, CURLINFO_HTTP_CODE);
+    $error = curl_errno($handle);
+    curl_close($handle);
+    $data = is_string($raw) ? json_decode($raw, true) : null;
+    $decoded = isset($data['message']['content']) && is_string($data['message']['content']) ? json_decode($data['message']['content'], true) : null;
+    $hasReply = is_array($decoded['replies'] ?? null) && count(array_filter($decoded['replies'], fn($value) => is_string($value) && trim($value) !== '')) > 0;
+    if (!$products && ($decoded['understood'] ?? null) === false) $hasReply = true;
+    if ($status !== 200 || !$hasReply) {
+        $state['busy_until'] = time() + 20;
+        error_log('[Syaoran Ollama] HTTP ' . $status . ' curl=' . $error);
+        return null;
+    }
+    if (!$products && ($decoded['understood'] ?? null) === false) $decoded['replies'] = [BB_CLARIFY_MESSAGE, BB_CLARIFY_MESSAGE];
+    if (!$products) {
+        $decoded['replies'] = array_map(fn($value) => is_string($value) ? preg_replace('/\b(?:anh|chị|cậu|chủ nhân)\b/iu', 'bạn', $value) : $value, $decoded['replies']);
+    }
+    $emotion = !$products && in_array($decoded['emotion'] ?? '', $format['properties']['emotion']['enum'], true) ? $decoded['emotion'] : 'talking';
+    if (!$products && ($decoded['understood'] ?? null) === false) $emotion = 'confused';
+    $replies = array_values(array_unique(array_map(fn($value) => bb_short_reply(preg_replace(['/\b(?:Cậu|cậu)\b/u', '/\b(?:Tớ|tớ|Tôi|tôi|Em|em)\b/u'], ['bạn', 'mình'], $value) ?? '', $products ? 200 : 240), array_filter($decoded['replies'], 'is_string'))));
+    // Các giá trị số/giá phải đi qua nhánh PHP, tránh model đổi đơn vị hoặc tự bịa.
+    $replies = array_values(array_filter($replies, function ($value) use ($products, $intent) {
+        if (!$products) return $value !== '' && !preg_match('/\b(?:you|your|asking|about me|I am|I\x27m)\b/i', $value);
+        $withoutTitles = str_replace(array_column($products, 'name'), '', $value);
+        if (preg_match('/\b(?:anh|chị|ông|bà|chủ nhân|cậu chủ|cô chủ)\b/iu', $withoutTitles)) return false;
+        if (preg_match('/(?:sinh viên|nam giới|nữ giới|người hướng nội|người hướng ngoại).{0,18}(?:thích|nên|thường)/iu', $value)) return false;
+        if ($products) {
+            $source = implode(' ', array_map(fn($p) => $p['name'] . ' ' . ($p['description'] ?? '') . ' ' . ($p['category'] ?? ''), $products));
+            $words = array_diff(bb_search_terms($value), ['sach', 'truyen', 'cuon', 'nguoi', 'nhung', 'nay', 'cung', 'minh']);
+            $shared = array_filter($words, fn($word) => str_contains(bb_normalize_text($source), $word));
+            if (count($shared) < 2) return false;
+            if ($intent === 'recommend') {
+                $mentionsBook = false;
+                foreach ($products as $product) {
+                    if (str_contains(bb_normalize_text($value), bb_normalize_text($product['name']))) $mentionsBook = true;
+                }
+                if (!$mentionsBook) return false;
+            }
+            if (preg_match('/(?:cuộc đời|đường đi) (?:của )?bạn|bạn (?:rẽ|bị|trở thành|vướng)/iu', $value)) return false;
+        }
+        return $value !== '' && !preg_match('/\d|₫|\bVND\b|nghìn|triệu|đồng tiền/iu', $withoutTitles)
+            && ($products || !preg_match('/\b(?:you|your|asking|about me|I am|I\x27m)\b/i', $value))
+            && !preg_match('/facts|context|nguồn (khác|ngoài)|tìm (hiểu|kiếm).*khác|internet|wikipedia|https?:|tác giả|còn hàng|hết hàng|giá bán|sakura|hầu gái tên|tôi sẽ|mình sẽ cố|yêu cầu tóm tắt|không thể thêm/iu', $value)
+            && (!$products || !preg_match('/mình là|tôi là/iu', $value));
+    }));
+    $fromAI = count($replies) > 0;
+    if ($fromAI && $products && $intent === 'content') {
+        foreach ($replies as $index => &$reply) {
+            if (!preg_match('/^mình\b/iu', $reply)) $reply = ($index === 0 ? 'Mình kể ngắn nhé: ' : 'Để mình nói cách khác nhé: ') . $reply;
+        }
+        unset($reply);
+    }
+    if (!$replies) {
+        $replies = bb_grounded_replies($products, $intent);
+        if (!$products) $emotion = 'confused';
+    }
+    $aiSources = array_fill(0, count($replies), $fromAI);
+    if (count($replies) < 2) { $replies[] = $products ? bb_grounded_replies($products, $intent)[1] : $replies[0]; $aiSources[] = !$products && $fromAI; }
+    if (count($state['cache']) >= 16) array_shift($state['cache']);
+    $state['cache'][$signature] = ['replies' => array_slice($replies, 0, 2), 'next' => 1, 'expires' => time() + 180, 'ai' => $aiSources, 'emotion' => $emotion];
+    return ['answer' => $replies[0], 'source' => $fromAI ? 'model' : 'catalog', 'emotion' => $emotion];
+}
+
+function bb_grounded_replies(array $products, string $intent): array
+{
+    if (!$products) return [BB_CLARIFY_MESSAGE, BB_CLARIFY_MESSAGE];
+    $description = bb_short_reply((string)($products[0]['description'] ?? ''), 145);
+    if ($intent === 'content' && $description !== '') return ['Mình đọc được trong mô tả: ' . $description, 'Để mình kể ngắn lại nhé: ' . $description];
+    $title = '“' . bb_short_reply((string)$products[0]['name'], 90) . '”';
+    return ['Mình tìm được ' . $title . ' trong danh mục rồi. Bạn xem thẻ sách nhé, có hợp gu không?', 'Để mình gợi ý nhẹ nhé: ' . $title . '. Nếu cuốn này làm bạn tò mò, mình sẽ cùng bạn xem mô tả.'];
+}

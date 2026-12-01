@@ -54,7 +54,7 @@ function bb_search_terms(string $query): array
 }
 
 /** Phải khớp mọi từ khóa và ngân sách; không bù kết quả bằng sách không liên quan. */
-function bb_search_products(string $query, int $limit = 5, ?float $maxPrice = null): array
+function bb_search_products(string $query, int $limit = 5, ?float $maxPrice = null, bool $includeUnavailable = false): array
 {
     $terms = bb_search_terms($query);
     if (!$terms && $maxPrice === null) return [];
@@ -66,6 +66,16 @@ function bb_search_products(string $query, int $limit = 5, ?float $maxPrice = nu
     $where = [];
     $ranking = [];
     $params = [];
+    $category = bb_col('category', 'p');
+    if ($category !== null) {
+        foreach (bb_product_categories() as $knownCategory) {
+            if (bb_normalize_text($query) === bb_normalize_text($knownCategory)) {
+                $where[] = $category . ' = :exact_category';
+                $params[':exact_category'] = $knownCategory;
+                break;
+            }
+        }
+    }
     foreach ($terms as $i => $term) {
         $matches = [];
         $pattern = '%' . strtr($term, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
@@ -85,7 +95,7 @@ function bb_search_products(string $query, int $limit = 5, ?float $maxPrice = nu
         $params[':max_price'] = $maxPrice;
     }
     $stock = bb_col('stock', 'p');
-    if ($stock !== null) $where[] = '(' . $stock . ' > 0 OR ' . $stock . ' IS NULL)';
+    if ($stock !== null && !$includeUnavailable) $where[] = '(' . $stock . ' > 0 OR ' . $stock . ' IS NULL)';
 
     $sql = 'SELECT ' . bb_product_select('p') . ', ' . ($ranking ? implode(' + ', $ranking) : '0') . ' AS _score'
         . ' FROM ' . bb_table('product_table') . ' p WHERE ' . implode(' AND ', $where)

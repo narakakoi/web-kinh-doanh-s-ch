@@ -19,6 +19,7 @@ $csrf = (string)$_SESSION['bookbot_csrf'];
 ?>
 <link rel="stylesheet" href="<?= htmlspecialchars($widgetBase, ENT_QUOTES, 'UTF-8') ?>/assets/chatbot.css?v=<?= filemtime(__DIR__ . '/assets/chatbot.css') ?>">
 <div id="bookbot-root"
+     data-expression-version="<?= filemtime(__DIR__ . '/assets/syaoran/manifest.json') ?>"
      data-base="<?= htmlspecialchars($widgetBase, ENT_QUOTES, 'UTF-8') ?>"
      data-csrf="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>"
      data-currency="<?= htmlspecialchars((string)($bookbotConfig['currency_symbol'] ?? '₫'), ENT_QUOTES, 'UTF-8') ?>">
@@ -45,9 +46,25 @@ $csrf = (string)$_SESSION['bookbot_csrf'];
         </div>
       </div>
       <div class="bb-quick-prompts">
-        <button type="button" data-prompt="Gợi ý sách hay">Gợi ý sách</button>
-        <button type="button" data-prompt="Gợi ý sách dưới 200.000 đồng">Dưới 200k</button>
-        <button type="button" data-prompt="Tìm sách truyện tranh">Truyện tranh</button>
+        <div class="bb-primary-prompts bb-prompt-strip" role="group" aria-label="6 gợi ý chào hỏi, trò chuyện và website; trượt ngang để xem thêm" tabindex="0">
+          <button type="button" data-prompt="Chào Syaoran ദ്ദി◝ ⩊ ◜.ᐟ">Chào Syaoran ദ്ദി◝ ⩊ ◜.ᐟ</button>
+          <button type="button" data-prompt="Mình muốn tâm sự một chút">Tâm sự chút</button>
+          <button type="button" data-prompt="Hôm nay mình buồn và mệt ᶻ 𝗓 𐰁">Một ngày mệt mỏiᶻ 𝗓 𐰁</button>
+          <button type="button" data-prompt="Syaoran là ai(؟)">Làm quen Syaoran</button>
+          <button type="button" data-prompt="Website hỗ trợ thanh toán thế nào.ᐣ.ᐟ">Thanh toán thế nào?</button>
+          <button type="button" data-prompt="Liên hệ cửa hàng trên website thế nào𑄝੭">Liên hệ cửa hàng</button>
+        </div>
+        <details class="bb-more-prompts">
+          <summary>Thêm gợi ý</summary>
+          <div class="bb-extra-prompts bb-prompt-strip" role="group" aria-label="6 gợi ý sách và dịch vụ; trượt ngang để xem thêm" tabindex="0">
+            <button type="button" data-prompt="Gợi ý sách hay">Gợi ý sách</button>
+            <button type="button" data-prompt="Gợi ý sách dưới 200.000 đồng">Dưới 200k</button>
+            <button type="button" data-prompt="Tìm sách truyện tranh">Truyện tranh</button>
+            <button type="button" data-prompt="Thể loại sách">Khám phá thể loại</button>
+            <button type="button" data-prompt="Nội dung cuốn đó">Về cuốn vừa xem</button>
+            <button type="button" data-prompt="Phí giao hàng bao nhiêu?">Phí giao hàng</button>
+          </div>
+        </details>
       </div>
       <form class="bb-form">
         <input class="bb-input" type="text" maxlength="1500" placeholder="Bạn đang tìm sách gì?" autocomplete="off" aria-label="Nhập câu hỏi">

@@ -39,7 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             mysqli_stmt_close($stmt);
             $_SESSION['wishlist_notice'] = 'Đã xóa sách khỏi danh sách yêu thích.';
         } elseif ($wishlistId > 0 && $action === 'add_to_cart') {
-            $stmt = mysqli_prepare($conn, 'SELECT pid, name, price, image FROM wishlist WHERE id = ? AND user_id = ?');
+            $stmt = mysqli_prepare($conn, 'SELECT w.pid, p.name, p.price, p.image FROM wishlist w INNER JOIN products p ON p.id = w.pid WHERE w.id = ? AND w.user_id = ?');
             mysqli_stmt_bind_param($stmt, 'ii', $wishlistId, $user_id);
             mysqli_stmt_execute($stmt);
             $book = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
@@ -72,7 +72,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // Đọc danh sách một lần, dùng cho cả lưới sách và bộ đếm.
-$stmt = mysqli_prepare($conn, 'SELECT id, pid, name, price, image FROM wishlist WHERE user_id = ? ORDER BY id DESC');
+$stmt = mysqli_prepare($conn, 'SELECT w.id, w.pid, p.name, p.price, p.image FROM wishlist w INNER JOIN products p ON p.id = w.pid WHERE w.user_id = ? ORDER BY w.id DESC');
 mysqli_stmt_bind_param($stmt, 'i', $user_id);
 mysqli_stmt_execute($stmt);
 $items = mysqli_fetch_all(mysqli_stmt_get_result($stmt), MYSQLI_ASSOC);

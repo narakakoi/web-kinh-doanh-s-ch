@@ -19,5 +19,5 @@ try {
     bb_json($reply);
 } catch (Throwable $error) {
     error_log('[BookBot chat] ' . $error->getMessage());
-    bb_json(['error' => 'Chatbot tạm thời chưa sẵn sàng. Bạn vui lòng thử lại hoặc liên hệ cửa hàng.'], 503);
+    bb_json(['ok' => false, 'error' => BB_BUSY_MESSAGE, 'answer' => BB_BUSY_MESSAGE, 'service_status' => 'busy', 'emotion' => 'apology', 'retry_after' => 20], 503);
 }

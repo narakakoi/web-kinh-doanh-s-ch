@@ -168,6 +168,12 @@
 #bookbot-root .bb-quick-prompts { display: flex; flex-wrap: wrap; flex-shrink: 0; gap: 6px; padding: 5px 14px 11px; }
 #bookbot-root .bb-quick-prompts button { padding: 7px 10px; border: 1px solid #e8dcef; border-radius: 999px; background: #fff; color: #7b5798; font-size: 11px; font-weight: 700; }
 #bookbot-root .bb-quick-prompts button:hover { background: var(--bb-soft); border-color: #d1b6e3; }
+#bookbot-root .bb-prompt-strip { display: flex; gap: 6px; width: 100%; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: #dac8e5 transparent; padding-bottom: 4px; }
+#bookbot-root .bb-prompt-strip button { flex-shrink: 0; white-space: nowrap; }
+#bookbot-root .bb-prompt-strip:focus-visible { outline: 2px solid #b995d6; outline-offset: 2px; border-radius: 8px; }
+#bookbot-root .bb-more-prompts { flex-basis: 100%; min-width: 0; color: #7b5798; font-size: 11px; }
+#bookbot-root .bb-more-prompts summary { width: fit-content; cursor: pointer; padding: 2px 0; }
+#bookbot-root .bb-extra-prompts { padding-top: 6px; }
 #bookbot-root .bb-form {
   display: flex;
   flex-shrink: 0;
@@ -203,6 +209,19 @@
 #bookbot-root .bb-product-reason { padding: 7px 12px; border-top: 1px solid #f1eaf6; background: #fdfaff; color: #8b749b; font-size: 10px; line-height: 1.5; }
 #bookbot-root .bb-empty { padding: 24px 12px; color: var(--bb-muted); font-size: 13px; line-height: 1.7; text-align: center; }
 
+/* Chỉ thu gọn nội dung hội thoại, giữ bảng màu và bố cục widget hiện tại. */
+#bookbot-root .bb-expression { display: block; width: 60px; height: 60px; object-fit: contain; }
+#bookbot-root .bb-expression-before { float: left; margin: 0 8px 3px 0; }
+#bookbot-root .bb-expression-after { float: right; margin: 0 0 3px 8px; }
+#bookbot-root .bb-bot::after { content: ''; display: block; clear: both; }
+#bookbot-root .bb-message-text { white-space: pre-wrap; text-transform: none; }
+#bookbot-root .bb-chat-products .bb-product-link { grid-template-columns: 40px minmax(0, 1fr); gap: 9px; padding: 8px 10px; }
+#bookbot-root .bb-chat-products .bb-product-image { width: 40px; height: 52px; }
+#bookbot-root .bb-chat-products .bb-product-reason { display: none; }
+#bookbot-root .bb-more-products summary { padding: 4px 6px; cursor: pointer; color: var(--bb-primary); font-size: 12px; }
+#bookbot-root .bb-more-products .bb-product { margin-top: 8px; }
+@media (prefers-reduced-motion: reduce) { #bookbot-root .bb-expression { display: none; } }
+
 @media (max-width: 520px) {
   #bookbot-root .bb-launcher {
     right: 12px;
@@ -213,7 +232,7 @@
     justify-content: center;
   }
   #bookbot-root .bb-launcher span { display: none; }
-  #bookbot-root .bb-panel { right: 12px; bottom: calc(74px + env(safe-area-inset-bottom, 0px)); width: calc(100vw - 24px); max-height: calc(100vh - 94px); max-height: calc(100dvh - 94px - env(safe-area-inset-bottom, 0px)); border-radius: 21px; }
+  #bookbot-root .bb-panel { right: 12px; bottom: calc(74px + env(safe-area-inset-bottom, 0px)); width: calc(100% - 24px); max-height: calc(100vh - 94px); max-height: calc(100dvh - 94px - env(safe-area-inset-bottom, 0px)); border-radius: 21px; }
   #bookbot-root .bb-input { font-size: 16px; } /* Ngăn iOS phóng to khi chọn ô nhập. */
 }
 @media (max-height: 520px) {

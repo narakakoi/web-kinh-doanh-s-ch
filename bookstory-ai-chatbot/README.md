@@ -1,6 +1,6 @@
 # BookBot – chatbot tư vấn sách cho website PHP/MySQL
 
-BookBot tìm sách thật trong bảng `products`, lọc đồng thời theo từ khóa và ngân sách, trả lời chính sách cửa hàng và gợi ý theo lịch sử tương tác. Không cần API key để dùng các chức năng này. OpenAI là phần tùy chọn để diễn đạt câu trả lời từ các sách đã tìm được.
+BookBot tìm sách thật trong bảng `products`, lọc đồng thời theo từ khóa và ngân sách, trả lời chính sách cửa hàng và gợi ý theo lịch sử tương tác. Không cần API key để dùng các chức năng này. Ollama là phần tùy chọn để diễn đạt câu trả lời từ các sách đã tìm được.
 
 ## Cài đặt trên XAMPP
 
@@ -21,7 +21,7 @@ C:\xampp\htdocs\web-kinh-doanh-s-ch\
     └── database\install.sql
 ```
 
-1. Bật Apache và MySQL. Dùng PHP **8.1 trở lên**, có `mysqli`, `pdo_mysql`, `mbstring`. Bật thêm `curl` nếu dùng OpenAI.
+1. Bật Apache và MySQL. Dùng PHP **8.1 trở lên**, có `mysqli`, `pdo_mysql`, `mbstring`. Bật thêm `curl` nếu dùng Ollama.
 2. **Website mới:** import `database/shop_db_install.sql` trong phpMyAdmin. File này tạo cả bảng cửa hàng lẫn hai bảng chatbot.
 3. **Website đã có dữ liệu:** chọn đúng database rồi chỉ chạy `bookstory-ai-chatbot/database/install.sql`. Script dùng `CREATE TABLE IF NOT EXISTS`, không cập nhật sản phẩm hay đơn hàng. Không cần chạy lại bộ SQL cài website.
 4. Kiểm tra cấu hình database trong `config/local.php` của website. Chatbot đọc chung file này. Biến môi trường `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` được ưu tiên nếu có.
@@ -60,8 +60,8 @@ return [
         'return' => 'Điều kiện đổi trả thực tế của cửa hàng.',
         'contact' => 'Thông tin liên hệ thực tế của cửa hàng.',
     ],
-    'openai' => [
-        'model' => 'gpt-4.1-mini',
+    'ollama' => [
+        'model' => 'qwen3.5:4b',
     ],
 ];
 ```
@@ -76,27 +76,39 @@ Chỉ thay các câu mẫu bằng chính sách thật trước khi triển khai.
 | `product_columns` | Website đổi tên cột sản phẩm |
 | `product_url_template` | Trang chi tiết không còn là `pages/view_page.php?pid=...` |
 | `image_base_url` | Ảnh không nằm trong `uploaded_img/` |
-| `openai` | Model, thời gian chờ và giới hạn đầu ra |
+| `ollama` | Model, thời gian chờ và giới hạn đầu ra |
 
 Mapping hiện tại là `id`, `name`, `details`, `category`, `price`, `image`; `stock=null` vì website chưa có cột tồn kho. Không khẳng định còn hàng khi không có dữ liệu. Nếu sau này có cột tồn kho, ánh xạ `stock` để loại sách hết hàng khỏi kết quả.
 
 ## Cách trả lời
 
-- Câu hỏi chính sách được trả lời bằng `store_faq`, ưu tiên trước tìm sản phẩm. Không gọi OpenAI cho những câu này.
+- Câu hỏi chính sách được trả lời bằng `store_faq`, ưu tiên trước tìm sản phẩm. Không gọi Ollama cho những câu này.
 - “Xin chào” nhận lời chào; không tìm sách có chữ “chào”.
 - “Tìm sách Python dưới 200k” phải khớp **Python và giá tối đa 200.000đ**. Không có sách phù hợp thì báo chưa tìm thấy, không chèn sách khác.
 - “Gợi ý sách hay” dùng danh sách gợi ý. Chỉ dùng gợi ý chung khi khách chưa nêu chủ đề cụ thể.
 - Có thể hỏi nội dung/tóm tắt một cuốn sách, thể loại, hoặc nêu sở thích như “Tôi thích truyện tranh”. Câu hỏi nội dung cần có tên sách; câu hỏi thể loại chung liệt kê thể loại đang có trong danh mục.
-- Câu hỏi ngoài sách và chính sách cửa hàng bị từ chối. Khi không có API key/OpenAI lỗi, câu trả lời về nội dung dùng mô tả trong danh mục; nếu mô tả không có thì bot nói rõ thay vì tự bịa.
+- Syaoran Maid trò chuyện nhẹ nhàng, hơi ngượng khi được khen; lắng nghe cảm xúc, tuổi, công việc và sở thích khách tự chia sẻ. Không gán gu đọc theo giới tính/tuổi, không bịa số liệu nhân khẩu học. Từ chối tư vấn sản phẩm khác và chủ đề ngoài phạm vi.
+- `persona_prompt` trong `config.php` chỉnh giọng AI: hầu gái ân cần, lời nói gần gũi, quan tâm hơi ngượng kiểu tsundere; hai hoặc ba câu ngắn, tối đa 240 ký tự trước biểu cảm. Không có bộ câu hỏi/đáp mẫu tâm sự hay ví dụ hội thoại cố định. Nội dung prompt được đưa vào fingerprint cache, nên sửa tính cách sẽ không tái dùng lời đáp cũ.
+- PHP xử lý sách, chính sách website và riêng lời chào độc lập: bốn mẫu hầu gái tsundere luân phiên với GIF chào, hỗ trợ ký tự trang trí. Các lời nhắn khác (cảm ơn/tạm biệt, chuyện gia đình, câu chưa rõ hoặc chào kèm tâm sự) được gửi đến model cùng tối đa hai lượt trò chuyện gần nhất. Model tự nhận diện ý/cảm xúc, tạo lời đáp và chọn `emotion` trong danh sách GIF cho phép. Model đặt `understood=false` thì PHP trả đúng “Mình chưa hiểu, bạn có thể nói lại không?”; lỗi API vẫn báo đang bận. Không có regex phân loại tâm sự hay nhánh trả lời theo tâm trạng trong PHP.
+- Gợi ý chính có đúng sáu nút chào hỏi, tâm sự, làm quen và hỏi về thanh toán/liên hệ trên website. “Thêm gợi ý” có đúng sáu nút về tìm sách, ngân sách, truyện tranh, thể loại, nội dung sách và giao hàng; tự thu lại khi chọn. Hai hàng trượt ngang để giữ diện tích hội thoại. Model được hướng dẫn dùng biểu cảm vừa phải; PHP chỉ thêm tối đa một dấu biểu cảm mỗi ba lượt có GIF vui phù hợp, không thêm vào báo lỗi, giá hay tồn kho.
+- Giá/tồn kho được PHP đọc trực tiếp từ database, không để model diễn đạt lại số tiền. Thiếu dữ liệu thì nói rõ. Khi API lỗi hoặc không trả dữ liệu hợp lệ, trả thông báo đang bận và GIF xin lỗi; đợi 20 giây trước khi thử lại trong phiên đó.
 - Hỗ trợ tìm không dấu và ngân sách như `200k`, `200.000 đồng`, `200,000 VND`, `1,5 triệu`. Bảng sản phẩm cần collation không phân biệt dấu, như `utf8mb4_unicode_ci` trong bộ SQL cài đặt.
 
-Tìm sách vẫn dùng từ khóa SQL, chưa phải tìm ngữ nghĩa hay trợ lý nhớ hội thoại. Câu sau muốn đổi ngân sách cần nhắc lại chủ đề, ví dụ “Python dưới 300k”.
+Tìm sách vẫn dùng từ khóa SQL. Bộ nhớ theo phiên giữ cuốn vừa xem để hiểu “cuốn đó giá bao nhiêu?”, “thuộc thể loại gì?”, “nói lại cách khác”. Dữ liệu sách được đọc lại mỗi lượt. Phiên nhớ tối đa 4 lượt gần đây và tự xóa sau 30 phút không hoạt động hoặc khi đổi tài khoản.
 
-## Bật OpenAI (tùy chọn)
+Cache riêng từng phiên giữ hai cách diễn đạt trong 3 phút, tối đa 16 mục; fingerprint gồm mục đích hỏi, dữ kiện sản phẩm và thông tin khách tự chia sẻ. Câu hỏi tương tự có cùng dữ kiện sẽ đổi cách nói mà không gọi lại model. Khi dữ kiện thay đổi, cache không được tái sử dụng. Đây là bộ nhớ và cache, không phải huấn luyện lại model.
 
-Đặt `OPENAI_API_KEY` trong môi trường của Apache/PHP và khởi động lại Apache nếu vừa đổi môi trường. Có thể đổi model bằng `OPENAI_MODEL`; tài khoản API cần có quyền và hạn mức tương ứng. Có thể đặt key trong `config.local.php` riêng trên máy chủ nếu XAMPP không tiện cấu hình môi trường. Không đưa key vào JavaScript hoặc commit lên GitHub.
+GIF nằm trong [assets/syaoran](./assets/syaoran/), sao chép từ bộ GIF người dùng cung cấp. Backend chọn cảm xúc từ ngữ cảnh; frontend chỉ nhận tên GIF trong danh sách cho phép. GIF hiển thị 60px, giữ ở mọi lượt trả lời khi cuộn lại lịch sử; tắt khi hệ thống yêu cầu giảm chuyển động. Mỗi chu kỳ dài 1,8 giây, chỉnh trực tiếp thời gian frame và giữ nguyên dữ liệu ảnh; URL có phiên bản để trình duyệt tải bản mới. Có thể chạy lại `php tests/retime-gifs.php` để đặt và kiểm tra thời gian toàn bộ GIF. Không thay header, màu hoặc tab widget. Hội thoại chỉ mở sẵn một thẻ sách nhỏ, có nút mở thêm; tab gợi ý giữ nguyên.
 
-Khi thiếu key, dịch vụ AI lỗi hoặc trả về dữ liệu không dùng được, BookBot vẫn trả lời từ dữ liệu sản phẩm. Trường `ai_enabled` trong phản hồi API cho biết lần trả lời đó có thực sự dùng AI hay không.
+## Ollama local và ngrok
+
+Chatbot mặc định dùng `qwen3.5:4b` qua `http://127.0.0.1:11434/api/chat`. Khởi động Ollama và tải model bằng `ollama pull qwen3.5:4b`. Continue không cần chạy để chatbot hoạt động.
+
+Để thử qua ngrok, mở tunnel tới cổng 11434 với Traffic Policy yêu cầu bearer token và ghi đè Host thành `localhost`. Chỉ cho phép `POST /api/chat`. Xem [hướng dẫn ngrok](https://ngrok.com/docs/gateway/examples/ollama).
+
+Trong `config.local.php` trên máy chủ, `ollama.endpoint` thành URL HTTPS ngrok cộng `/api/chat`, và `ollama.api_key` thành token gateway. File này được Git bỏ qua; token chỉ dùng ở backend. Có thể dùng biến môi trường `OLLAMA_CHAT_ENDPOINT` và `OLLAMA_GATEWAY_TOKEN` thay thế. Cấu hình local ghi đè biến môi trường.
+
+PHP giữ kiểm tra chứng chỉ HTTPS. Ollama/ngrok phải chạy liên tục; nếu URL hoặc token đổi, cập nhật cấu hình local. Khi kết nối lỗi, chatbot báo đang bận với `ai_enabled: false`. `response_source` phân biệt `model`, `cache` (biến thể model đã tạo), `rules`, `catalog` và `catalog_cache` (diễn đạt dựa trên mô tả khi đầu ra model bị loại). `emotion`, `gif_position` và `service_status` phục vụ hiển thị.
 
 ## Cá nhân hóa và API
 
@@ -114,6 +126,8 @@ POST phải gửi cookie phiên và header `X-CSRF-Token` do widget cấp. Chat 
 
 ## Kiểm tra và xử lý lỗi
 
+Chạy `php bookstory-ai-chatbot/tests/conversation.php` từ thư mục dự án để kiểm tra quy tắc, đổi giá, hết hàng, giới hạn phiên và lỗi API. Test chỉ tạo bảng TEMPORARY, không sửa sản phẩm thật. Chạy [tests/live-chat.ps1](./tests/live-chat.ps1) để chat 16 tình huống với Qwen qua web và kiểm tra cache, cách diễn đạt, giá, chủ đề nối tiếp. Windows PowerShell cần đọc script bằng UTF-8 BOM; nếu chính sách máy chặn script, chỉ cho phép chạy tiến trình kiểm thử phù hợp.
+
 Thử “Jujutsu Kaisen”, “Gợi ý sách dưới 200k”, “Tìm sách Python dưới 200k”, “Phí giao hàng bao nhiêu?” và tab **Dành cho bạn**. Kiểm tra ảnh và liên kết chi tiết sách.
 
 - Không có nút: đăng nhập, kiểm tra trang có dùng `components/footer.php` và chatbot vẫn nằm trong repository.
@@ -129,4 +143,4 @@ php tests/chatbot_visibility.php
 node tests/navigation.cjs
 ```
 
-`tests/chatbot.php` chỉ tạo bảng `TEMPORARY` trong connection của bài kiểm tra và không gọi OpenAI thật. Nếu XAMPP chưa thêm PHP vào PATH, dùng đường dẫn `C:\xampp\php\php.exe`; trên Windows đặt các biến môi trường trước khi chạy lệnh.
+`tests/chatbot.php` chỉ tạo bảng `TEMPORARY` trong connection của bài kiểm tra và không gọi Ollama thật. Nếu XAMPP chưa thêm PHP vào PATH, dùng đường dẫn `C:\xampp\php\php.exe`; trên Windows đặt các biến môi trường trước khi chạy lệnh.

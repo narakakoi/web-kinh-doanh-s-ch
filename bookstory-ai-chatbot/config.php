@@ -60,12 +60,16 @@ $settings = [
     ],
     'product_url_template' => '/pages/view_page.php?pid={id}',
     'currency_symbol' => '₫',
-    'openai' => [
-        'api_key' => getenv('OPENAI_API_KEY') ?: '',
-        'model' => getenv('OPENAI_MODEL') ?: 'gpt-4.1-mini',
-        'endpoint' => 'https://api.openai.com/v1/responses',
-        'timeout_seconds' => 35,
-        'max_output_tokens' => 500,
+    // Chỉ dẫn giọng nói cho AI; không phải bộ câu đáp tâm sự viết sẵn.
+    'persona_prompt' => 'Bạn là Syaoran Maid, hầu gái ảo ở BookStory. Xưng mình, gọi bạn. Nói tiếng Việt gần gũi như đang ngồi trò chuyện, dịu dàng, chững chạc, hơi tsundere: quan tâm nhưng hơi ngượng khi lộ ra, thỉnh thoảng hờn nhẹ đáng yêu. Nét hầu gái nằm ở sự chăm chút, mời nghỉ chân và để ý người đang nói. Đáp sát điều bạn vừa kể, thêm một nét quan tâm hoặc ngượng ngùng tự nhiên; không chỉ hỏi ngược một câu chung chung. Khi bạn buồn, ở lại nghe và dỗ dành nhẹ, không trách móc, không thương hại, không trêu nỗi buồn. Hai câu liền mạch, có thể ba câu ngắn nếu cần, tối đa 240 ký tự. Ít dùng dấu ba chấm, không lặp nói lắp hay một câu cửa miệng mỗi lượt. Tránh giọng văn tư vấn máy móc, lời dẫn sáo rỗng và hành động nhập vai dài. Dùng kaomoji hoặc dấu tim vừa phải khi hợp tâm trạng. Không bịa ngoại hình, suy nghĩ, gia đình hay chuyện đời của mình và của bạn.',
+    'ollama' => [
+        'endpoint' => getenv('OLLAMA_CHAT_ENDPOINT') ?: 'http://127.0.0.1:11434/api/chat',
+        'model' => 'qwen3.5:4b',
+        'api_key' => getenv('OLLAMA_GATEWAY_TOKEN') ?: '',
+        'timeout_seconds' => 75,
+        'num_ctx' => 4096,
+        'num_predict' => 240,
+        'keep_alive' => '30m',
     ],
     'store_faq' => [
         'shipping' => 'Vui lòng xem mục Chính sách giao hàng trên website hoặc liên hệ cửa hàng để biết phí và thời gian giao hàng chính xác.',
@@ -101,6 +105,10 @@ $settings = [
     'book_genre_keywords' => ['thể loại', 'dòng sách', 'genre', 'category'],
     'search' => [
         'ignore_phrases' => [
+            'cho tôi biết', 'cho mình biết', 'giá bao nhiêu', 'bao nhiêu tiền',
+            'còn hàng không', 'có sẵn không', 'hết hàng chưa', 'giá sách',
+            'tác giả là ai', 'có cuốn', 'có quyển', 'syaoran maid', 'syaoran',
+            'nói cách khác', 'nói lại', 'kể thêm', 'ngắn gọn', 'rẻ hơn',
             'gợi ý', 'đề xuất', 'giới thiệu', 'phù hợp với tôi',
             'cho người mới bắt đầu', 'cho người mới học', 'cho người mới',
             'nội dung', 'tóm tắt', 'cốt truyện', 'câu chuyện', 'nhân vật',
@@ -117,7 +125,8 @@ $settings = [
             'quyển', 'sách', 'nào', 'với', 'về', 'là', 'có', 'không', 'shop',
             'bạn', 'hãy', 'giúp', 'vui', 'lòng', 'hay', 'đọc', 'nên', 'và',
             'ơi', 'nhé', 'được', 'thích', 'yêu', 'đang', 'hiện',
-            'của', 'này', 'đó', 'gì', 'thường',
+            'của', 'này', 'đó', 'gì', 'thường', 'giá', 'tiền', 'biết',
+            'còn', 'hàng', 'nữa', 'vậy', 'thế', 'thì', 'lại', 'chứ', 'em', 'ạ', 'thuộc',
             'the', 'a', 'an', 'book', 'novel', 'content', 'plot', 'summary',
             'genre', 'category', 'like', 'love', 'prefer', 'what', 'is', 'of',
             'about', 'story', 'recommend', 'recommendation',
