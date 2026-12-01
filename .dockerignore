@@ -1,9 +1,0 @@
-.git
-.vscode
-.env
-.env.*
-config/local.php
-bookstory-ai-chatbot/config.local.php
-*.zip
-tests
-docs
