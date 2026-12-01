@@ -38,7 +38,9 @@ CREATE TABLE IF NOT EXISTS `cart` (
   `image` VARCHAR(255) NOT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_cart_user_id` (`user_id`),
-  KEY `idx_cart_pid` (`pid`)
+  KEY `idx_cart_pid` (`pid`),
+  CONSTRAINT `fk_cart_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_cart_product` FOREIGN KEY (`pid`) REFERENCES `products` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `wishlist` (
@@ -50,7 +52,9 @@ CREATE TABLE IF NOT EXISTS `wishlist` (
   `image` VARCHAR(255) NOT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_wishlist_user_id` (`user_id`),
-  KEY `idx_wishlist_pid` (`pid`)
+  KEY `idx_wishlist_pid` (`pid`),
+  CONSTRAINT `fk_wishlist_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_wishlist_product` FOREIGN KEY (`pid`) REFERENCES `products` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `orders` (
@@ -73,7 +77,8 @@ CREATE TABLE IF NOT EXISTS `orders` (
   PRIMARY KEY (`id`),
   KEY `idx_orders_user_id` (`user_id`),
   KEY `idx_orders_payment_status` (`payment_status`),
-  UNIQUE KEY `uq_orders_payment_reference` (`payment_reference`)
+  UNIQUE KEY `uq_orders_payment_reference` (`payment_reference`),
+  CONSTRAINT `fk_orders_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `coupons` (
@@ -101,7 +106,8 @@ CREATE TABLE IF NOT EXISTS `message` (
   `number` VARCHAR(30) NOT NULL,
   `message` TEXT NOT NULL,
   PRIMARY KEY (`id`),
-  KEY `idx_message_user_id` (`user_id`)
+  KEY `idx_message_user_id` (`user_id`),
+  CONSTRAINT `fk_message_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ===== seed_uploaded_books.sql =====
@@ -345,8 +351,8 @@ WHERE NOT EXISTS (
 CREATE TABLE IF NOT EXISTS ai_book_interactions (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     visitor_key CHAR(64) NOT NULL,
-    user_id BIGINT UNSIGNED NULL,
-    product_id BIGINT UNSIGNED NOT NULL,
+    user_id INT UNSIGNED NULL,
+    product_id INT UNSIGNED NOT NULL,
     event_type ENUM('view','click','cart','purchase','favorite','search') NOT NULL DEFAULT 'view',
     query_text VARCHAR(500) NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -354,17 +360,20 @@ CREATE TABLE IF NOT EXISTS ai_book_interactions (
     KEY idx_ai_interactions_visitor_time (visitor_key, created_at),
     KEY idx_ai_interactions_user_time (user_id, created_at),
     KEY idx_ai_interactions_product (product_id),
-    KEY idx_ai_interactions_event_time (event_type, created_at)
+    KEY idx_ai_interactions_event_time (event_type, created_at),
+    CONSTRAINT fk_ai_interactions_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE SET NULL,
+    CONSTRAINT fk_ai_interactions_product FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS ai_book_chat_messages (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     visitor_key CHAR(64) NOT NULL,
-    user_id BIGINT UNSIGNED NULL,
+    user_id INT UNSIGNED NULL,
     role ENUM('user','assistant') NOT NULL,
     message TEXT NOT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     KEY idx_ai_chat_visitor_time (visitor_key, created_at),
-    KEY idx_ai_chat_user_time (user_id, created_at)
+    KEY idx_ai_chat_user_time (user_id, created_at),
+    CONSTRAINT fk_ai_chat_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -35,7 +35,9 @@ CREATE TABLE IF NOT EXISTS `cart` (
   `image` VARCHAR(255) NOT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_cart_user_id` (`user_id`),
-  KEY `idx_cart_pid` (`pid`)
+  KEY `idx_cart_pid` (`pid`),
+  CONSTRAINT `fk_cart_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_cart_product` FOREIGN KEY (`pid`) REFERENCES `products` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `wishlist` (
@@ -47,7 +49,9 @@ CREATE TABLE IF NOT EXISTS `wishlist` (
   `image` VARCHAR(255) NOT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_wishlist_user_id` (`user_id`),
-  KEY `idx_wishlist_pid` (`pid`)
+  KEY `idx_wishlist_pid` (`pid`),
+  CONSTRAINT `fk_wishlist_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_wishlist_product` FOREIGN KEY (`pid`) REFERENCES `products` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `orders` (
@@ -70,7 +74,8 @@ CREATE TABLE IF NOT EXISTS `orders` (
   PRIMARY KEY (`id`),
   KEY `idx_orders_user_id` (`user_id`),
   KEY `idx_orders_payment_status` (`payment_status`),
-  UNIQUE KEY `uq_orders_payment_reference` (`payment_reference`)
+  UNIQUE KEY `uq_orders_payment_reference` (`payment_reference`),
+  CONSTRAINT `fk_orders_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `coupons` (
@@ -98,7 +103,8 @@ CREATE TABLE IF NOT EXISTS `message` (
   `number` VARCHAR(30) NOT NULL,
   `message` TEXT NOT NULL,
   PRIMARY KEY (`id`),
-  KEY `idx_message_user_id` (`user_id`)
+  KEY `idx_message_user_id` (`user_id`),
+  CONSTRAINT `fk_message_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT IGNORE INTO `users` (`name`, `email`, `password`, `user_type`)

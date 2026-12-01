@@ -52,14 +52,13 @@ if (isset($_POST['add_product'])) {
 if (isset($_GET['delete'])) {
     $delete_id = (int)$_GET['delete'];
     $select_delete_image = mysqli_query($conn, "SELECT image FROM `products` WHERE id = '$delete_id'") or die('Truy vấn thất bại');
-    if ($fetch_delete_image = mysqli_fetch_assoc($select_delete_image)) {
-        if (!empty($fetch_delete_image['image']) && file_exists('../uploaded_img/' . $fetch_delete_image['image'])) {
-            @unlink('../uploaded_img/' . $fetch_delete_image['image']);
-        }
-    }
+    $fetch_delete_image = mysqli_fetch_assoc($select_delete_image);
     mysqli_query($conn, "DELETE FROM `products` WHERE id = '$delete_id'") or die('Truy vấn thất bại');
     mysqli_query($conn, "DELETE FROM `wishlist` WHERE pid = '$delete_id'");
     mysqli_query($conn, "DELETE FROM `cart` WHERE pid = '$delete_id'");
+    if ($fetch_delete_image && !empty($fetch_delete_image['image']) && file_exists('../uploaded_img/' . $fetch_delete_image['image'])) {
+        @unlink('../uploaded_img/' . $fetch_delete_image['image']);
+    }
     header('location:admin_products.php');
     exit();
 }

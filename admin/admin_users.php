@@ -53,10 +53,15 @@ if (isset($_GET['toggle_role'])) {
 if (isset($_GET['delete'])) {
     $delete_id = (int)$_GET['delete'];
     if ($delete_id > 0 && $delete_id != (int)$admin_id) {
-        mysqli_query($conn, "DELETE FROM `users` WHERE id = '$delete_id'") or die('Xóa người dùng thất bại');
+        $orderCount = mysqli_query($conn, "SELECT COUNT(*) FROM `orders` WHERE user_id = '$delete_id'");
+        if ($orderCount && (int) mysqli_fetch_row($orderCount)[0] > 0) {
+            $message[] = 'Không thể xóa tài khoản đã có đơn hàng. Lịch sử đơn hàng cần được giữ lại.';
+        } else {
+            mysqli_query($conn, "DELETE FROM `users` WHERE id = '$delete_id'") or die('Xóa người dùng thất bại');
+            header('location:admin_users.php');
+            exit();
+        }
     }
-    header('location:admin_users.php');
-    exit();
 }
 
 // 4. Lấy thống kê đơn hàng & chi tiêu của từng người dùng
