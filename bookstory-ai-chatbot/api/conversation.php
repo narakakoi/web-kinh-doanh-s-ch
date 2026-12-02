@@ -148,15 +148,20 @@ function bb_chat_reply(string $message): array
     $serviceRequest = preg_match('/giao hang|van chuyen|\bship\b|thanh toan|tra tien|chuyen khoan|\bcod\b|doi tra|hoan tien|tra hang|doi sach|lien he|hotline|cham soc khach hang/', $text);
     $faq = $serviceRequest ? bb_faq_context($message) : [];
     if ($faq) return bb_maid_reply($message, 'Để mình xem giúp nhé. ' . implode(' ', array_values($faq)), [], 'bow');
-    $explicitBook = bb_is_book_related($message) || preg_match('/cuon|quyen|ngan sach/', $text);
+    $recommendRequest = preg_match('/goi y|de xuat|nen doc|nen mua|gioi thieu|\b(?:recommend(?:ation|ations)?|suggest(?:ion|ions)?)\b|\b(?:sach|cuon|quyen|truyen) khac\b/', $text) === 1;
+    $explicitBook = bb_is_book_related($message) || preg_match('/cuon|quyen|ngan sach/', $text) || $recommendRequest;
     if ($explicitBook && preg_match('/cho (be|tre|con)|thieu nhi/', $text) && preg_match('/\d+ tuoi/', $text) && !preg_match('/tranh|lich su|dong vat|khoa hoc|co tich/', $text)) {
         return bb_maid_reply($message, 'Bạn nhỏ thích chủ đề nào: động vật, truyện tranh hay lịch sử? Danh mục chưa có độ tuổi khuyến nghị, nên mình sẽ hỏi kỹ trước khi gợi ý nhé.', [], 'listening');
     }
 
     [$subject, $followup] = bb_resolve_subject($message);
+    if ($recommendRequest) {
+        $subject = implode(' ', bb_search_terms($message));
+        $followup = false;
+    }
     $budget = bb_parse_budget($message);
     $intent = bb_is_book_content_question($message) ? 'content' : 'recommend';
-    if (preg_match('/\bgia\b|bao nhieu|\btien\b/', $text)) $intent = 'price';
+    if (!$recommendRequest && preg_match('/\bgia\b|bao nhieu|\btien\b/', $text)) $intent = 'price';
     if (preg_match('/con hang|het hang|ton kho|co san/', $text)) $intent = 'stock';
     if (preg_match('/tac gia|ai viet/', $text)) $intent = 'author';
     if (bb_is_book_genre_question($message)) $intent = 'genre';
@@ -165,8 +170,7 @@ function bb_chat_reply(string $message): array
     if ($intent === 'genre' && $subject === '') return bb_maid_reply($message, 'Góc sách hiện có: ' . implode(', ', bb_product_categories()) . '. Bạn thích thể loại nào để mình chọn cùng nhé?', [], 'happy');
     if ($intent === 'content' && $subject === '') return bb_maid_reply($message, 'Bạn muốn nghe về cuốn nào? Cho mình tên sách nhé, mình sẽ xem mô tả trong danh mục cho bạn.', [], 'thinking');
 
-    $products = $followup ? bb_remembered_products($budget) : ($subject !== '' || $budget !== null ? bb_search_products($subject, 3, $budget) : []);
-    if ($generic && $budget === null) $products = bb_recommend_rows(3);
+    $products = $followup ? bb_remembered_products($budget) : ($subject !== '' || $budget !== null || $generic ? bb_search_products($subject, 3, $budget, false, $intent === 'recommend') : []);
     if (!$explicitBook && $budget === null && !$followup) $products = bb_named_books($products, $subject);
     if (!$products) {
         $unavailable = $followup ? bb_remembered_products($budget, true) : ($subject !== '' ? bb_search_products($subject, 1, $budget, true) : []);
@@ -210,12 +214,12 @@ function bb_persona_answer(string $message, array $products, string $intent): ?a
     global $config;
     $state = &bb_conversation();
     if (($state['busy_until'] ?? 0) > time()) return null;
-    $facts = array_map(fn($row) => ['name' => (string)$row['name'], 'description' => mb_substr(strip_tags((string)($row['description'] ?? '')), 0, 320), 'category' => (string)($row['category'] ?? '')], array_slice($products, 0, 2));
+    $facts = array_map(fn($row) => ['name' => (string)$row['name'], 'description' => mb_substr(strip_tags((string)($row['description'] ?? '')), 0, 320), 'category' => (string)($row['category'] ?? '')], array_slice($products, 0, 1));
     // Loại điểm xếp hạng khỏi fingerprint để cùng sách/cùng dữ kiện dùng được cache.
     $snapshot = array_map(fn($row) => array_intersect_key($row, array_flip(['id', 'name', 'description', 'category', 'price', 'stock'])), $products);
     $modelMessage = bb_model_text($message);
     $history = !$products ? array_slice(array_values(array_filter($state['turns'], fn($turn) => ($turn['mode'] ?? '') === 'social' && bb_model_text($turn['user']) !== $modelMessage && $turn['assistant'] !== BB_CLARIFY_MESSAGE && $turn['assistant'] !== BB_BUSY_MESSAGE)), -2) : [];
-    $signature = hash('sha256', json_encode([$intent, $snapshot, $products ? null : $modelMessage, $history, $config['persona_prompt'] ?? '', $config['ollama']['model'] ?? '', $config['ollama']['endpoint'] ?? '', 'maid-ai-routing-v3'], JSON_UNESCAPED_UNICODE));
+    $signature = hash('sha256', json_encode([$intent, $snapshot, $modelMessage, $history, $config['persona_prompt'] ?? '', $config['ollama']['model'] ?? '', $config['ollama']['endpoint'] ?? '', 'maid-ai-routing-v4'], JSON_UNESCAPED_UNICODE));
     foreach ($state['cache'] as $key => $item) if ($item['expires'] < time()) unset($state['cache'][$key]);
     if (isset($state['cache'][$signature])) {
         $cached = &$state['cache'][$signature];
@@ -286,7 +290,7 @@ function bb_persona_answer(string $message, array $products, string $intent): ?a
             if (count($shared) < 2) return false;
             if ($intent === 'recommend') {
                 $mentionsBook = false;
-                foreach ($products as $product) {
+                foreach (array_slice($products, 0, 1) as $product) {
                     if (str_contains(bb_normalize_text($value), bb_normalize_text($product['name']))) $mentionsBook = true;
                 }
                 if (!$mentionsBook) return false;

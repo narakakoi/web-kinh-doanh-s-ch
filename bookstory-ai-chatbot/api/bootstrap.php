@@ -209,7 +209,7 @@ function bb_recommend_rows(int $limit = 6): array
     }
     unset($row);
     usort($rows, fn($a, $b) => ($b['_score'] <=> $a['_score']) ?: ((int)$b['id'] <=> (int)$a['id']));
-    return array_slice($rows, 0, $limit);
+    return bb_diverse_products($rows, $limit, true);
 }
 
 

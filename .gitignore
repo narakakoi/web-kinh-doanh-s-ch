@@ -1,1 +1,3 @@
 /bookstory-ai-chatbot/config.local.php
+/.deploy-package/
+/database/backups/

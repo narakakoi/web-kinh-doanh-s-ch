@@ -43,6 +43,7 @@ function bb_search_terms(string $query): array
 {
     global $config;
     $text = preg_replace(bb_budget_pattern(), ' ', bb_fold_text($query)) ?? '';
+    $text = preg_replace('/\b(?:recommend(?:ation|ations)?|suggest(?:ion|ions)?|books|please)\b|\b(?:sach|cuon|quyen|truyen) khac\b/u', ' ', $text) ?? $text;
     $text = ' ' . bb_normalize_text($text) . ' ';
     foreach ($config['search']['ignore_phrases'] ?? [] as $phrase) {
         $text = str_replace(' ' . bb_normalize_text($phrase) . ' ', ' ', $text);
@@ -53,11 +54,62 @@ function bb_search_terms(string $query): array
     return array_slice(array_values(array_unique($terms)), 0, 12);
 }
 
+/** Ưu tiên mỗi bộ một cuốn, giữ thứ tự xếp hạng; chỉ lặp bộ khi thiếu lựa chọn. */
+function bb_diverse_products(array $rows, int $limit, bool $rotate = false): array
+{
+    $limit = max(1, min(10, $limit));
+    $seriesKey = static fn($row) => preg_replace('/\s+(?:tap|quyen|vol(?:ume)?)\s*\d+.*$/u', '', bb_normalize_text((string)$row['name']));
+    $seen = $rotate ? ($_SESSION['bookbot_recommended'] ?? []) : [];
+    if ($seen) {
+        // Sách chưa giới thiệu lên trước; hết lựa chọn thì quay vòng sách cũ nhất.
+        $positions = array_flip(array_keys($seen));
+        $seriesPositions = [];
+        foreach ($rows as $row) {
+            if (isset($positions[(int)$row['id']])) {
+                $key = $seriesKey($row);
+                $seriesPositions[$key] = max($seriesPositions[$key] ?? -1, $positions[(int)$row['id']]);
+            }
+        }
+        $indexed = [];
+        foreach ($rows as $index => $row) $indexed[] = ['row' => $row, 'index' => $index];
+        usort($indexed, fn($a, $b) => (($seriesPositions[$seriesKey($a['row'])] ?? -1) <=> ($seriesPositions[$seriesKey($b['row'])] ?? -1))
+            ?: (($positions[(int)$a['row']['id']] ?? -1) <=> ($positions[(int)$b['row']['id']] ?? -1)) ?: ($a['index'] <=> $b['index']));
+        $rows = array_column($indexed, 'row');
+    }
+    $selected = [];
+    $deferred = [];
+    $series = [];
+    foreach ($rows as $row) {
+        // Bản ghi thử chỉ có tên và mô tả là số không đủ dữ kiện để tư vấn.
+        if (preg_match('/^\d+$/u', trim((string)$row['name']))
+            && preg_match('/^\d+$/u', trim((string)($row['description'] ?? '')))) continue;
+        $key = $seriesKey($row);
+        if (isset($series[$key])) {
+            $deferred[] = $row;
+            continue;
+        }
+        $series[$key] = true;
+        $selected[] = $row;
+        if (count($selected) >= $limit) break;
+    }
+    $selected = array_slice(array_merge($selected, $deferred), 0, $limit);
+    if ($rotate) {
+        foreach ($selected as $row) {
+            unset($seen[(int)$row['id']]);
+            $seen[(int)$row['id']] = true;
+        }
+        $_SESSION['bookbot_recommended'] = array_slice($seen, -300, null, true);
+    }
+    return $selected;
+}
+
 /** Phải khớp mọi từ khóa và ngân sách; không bù kết quả bằng sách không liên quan. */
-function bb_search_products(string $query, int $limit = 5, ?float $maxPrice = null, bool $includeUnavailable = false): array
+function bb_search_products(string $query, int $limit = 5, ?float $maxPrice = null, bool $includeUnavailable = false, bool $rotate = false): array
 {
     $terms = bb_search_terms($query);
-    if (!$terms && $maxPrice === null) return [];
+    if (!$terms && $maxPrice === null && !$rotate) return [];
+    $limit = max(1, min(10, $limit));
+    $browse = !$terms;
 
     $name = bb_col('name', 'p');
     $id = bb_col('id', 'p');
@@ -70,6 +122,7 @@ function bb_search_products(string $query, int $limit = 5, ?float $maxPrice = nu
     if ($category !== null) {
         foreach (bb_product_categories() as $knownCategory) {
             if (bb_normalize_text($query) === bb_normalize_text($knownCategory)) {
+                $browse = true;
                 $where[] = $category . ' = :exact_category';
                 $params[':exact_category'] = $knownCategory;
                 break;
@@ -98,11 +151,12 @@ function bb_search_products(string $query, int $limit = 5, ?float $maxPrice = nu
     if ($stock !== null && !$includeUnavailable) $where[] = '(' . $stock . ' > 0 OR ' . $stock . ' IS NULL)';
 
     $sql = 'SELECT ' . bb_product_select('p') . ', ' . ($ranking ? implode(' + ', $ranking) : '0') . ' AS _score'
-        . ' FROM ' . bb_table('product_table') . ' p WHERE ' . implode(' AND ', $where)
-        . ' ORDER BY _score DESC, ' . $id . ' DESC LIMIT ' . max(1, min(10, $limit));
+        . ' FROM ' . bb_table('product_table') . ' p WHERE ' . ($where ? implode(' AND ', $where) : '1=1')
+        . ' ORDER BY _score DESC, ' . $id . ' DESC LIMIT ' . ($browse || $rotate ? 300 : $limit);
     $statement = bb_db()->prepare($sql);
     $statement->execute($params);
-    return $statement->fetchAll();
+    $rows = $statement->fetchAll();
+    return $browse || $rotate ? bb_diverse_products($rows, $limit, $rotate) : $rows;
 }
 
 function bb_product_categories(int $limit = 12): array

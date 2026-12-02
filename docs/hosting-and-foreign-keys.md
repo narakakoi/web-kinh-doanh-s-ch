@@ -22,7 +22,7 @@ Xóa một người dùng đã có đơn hàng sẽ bị từ chối để giữ
 
 ## 2. Triển khai trên hosting PHP/MySQL
 
-1. Hosting cần PHP 8.1 trở lên, `mysqli`, `pdo_mysql`, `mbstring`; `curl` cần cho BookBot dùng OpenAI. MySQL/MariaDB cần hỗ trợ InnoDB và khóa ngoại.
+1. Hosting cần PHP 8.1 trở lên, `mysqli`, `pdo_mysql`, `mbstring`; `curl` cần cho BookBot gọi Ollama qua gateway. MySQL/MariaDB cần hỗ trợ InnoDB và khóa ngoại.
 2. Upload mã nguồn vào thư mục web root hoặc thư mục con tương ứng. Giữ nguyên cấu trúc thư mục của dự án, gồm `index.php`, `pages`, `admin`, `config`, `database`, `bookstory-ai-chatbot` và các tài nguyên tĩnh.
 3. Tạo database và tài khoản MySQL trên hosting. Với site mới, import [`shop_db_install.sql`](../database/shop_db_install.sql). Với site đã có dữ liệu, import bản sao lưu rồi chạy các bước ở mục 1.
 4. Sao chép [`local.example.php`](../config/local.example.php) thành `config/local.php` ngay trên hosting, điền hostname, tên database, user và mật khẩu do hosting cấp. Nhiều hosting dùng hostname khác `localhost` và tên database có tiền tố tài khoản. Có thể dùng các biến môi trường `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` thay cho file này.
@@ -31,3 +31,9 @@ Xóa một người dùng đã có đơn hàng sẽ bị từ chối để giữ
 7. Nếu dùng SePay, đặt khóa webhook **mới** theo [`sepay-setup.md`](./sepay-setup.md), cấu hình webhook URL công khai và thử giao dịch. Khóa webhook từng xuất hiện trong lịch sử Git không được dùng lại.
 
 Repo chỉ chứa mã nguồn. Để triển khai trực tiếp cần URL hosting, phương thức truy cập (cPanel/FTP/Git) và thông tin database của môi trường đó. Không gửi mật khẩu hoặc API key trong chat; nhập chúng vào cấu hình riêng trên hosting.
+
+## 3. Bản cập nhật danh mục tháng 12/2026
+
+`deployment/catalog-release.php` kiểm tra `database/catalog_release_20261202.json`, sao lưu toàn bộ bảng vào `/data/backups/*.sql.gz`, rồi cập nhật riêng danh mục theo ảnh/tên sách. Script giữ nguyên ID sách, không nhập tài khoản/đơn hàng từ local và không xóa sản phẩm chỉ có trên host. Marker theo hash dữ liệu bảo đảm khởi động lại không áp lại bản cập nhật lên chỉnh sửa sau đó của quản trị viên. Có thể kiểm tra file và ảnh trước khi triển khai bằng `php deployment/catalog-release.php --check`.
+
+Ảnh có trong bản triển khai được bổ sung vào `/data/uploaded_img` mỗi lần khởi động, không ghi đè ảnh đã có. Gói upload phải loại `.git`, các file cấu hình local, `.env`, `database/backups`, thư mục test và gói triển khai tạm. Các biến `OLLAMA_CHAT_ENDPOINT`, `OLLAMA_GATEWAY_TOKEN`, `OLLAMA_MODEL=qwen3.5:4b` đặt qua môi trường hosting; không đưa token gateway vào zip. Ollama/ngrok trên máy local cần tiếp tục hoạt động để chatbot trên host gọi được AI.
