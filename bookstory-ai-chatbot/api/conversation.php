@@ -170,6 +170,8 @@ function bb_chat_reply(string $message): array
     $text = bb_normalize_text($message);
     $state['mode'] = 'rules';
     unset($state['social_kind'], $state['profile']); // Xóa phân loại tâm sự cũ trong phiên.
+    $nonbookRequest = bb_nonbook_product_request($message);
+    if (!$nonbookRequest) unset($state['nonbook_request_count']);
     // Chỉ lời chào độc lập dùng mẫu nhanh; không phân loại hay soạn mẫu tâm sự.
     $greeting = bb_normalize_text(bb_model_text($message));
     if (preg_match('/^(?:(?:xin )?chao(?: ban| syaoran| maid| bookbot)?|hi|hello|hey)(?: (?:uwu|owo))*$/', $greeting)) {
@@ -180,6 +182,21 @@ function bb_chat_reply(string $message): array
             'M-mình đang đợi bạn ghé đấy… À, chào bạn! Muốn tìm sách hay ngồi kể chuyện một chút, mình đều nghe nhé.',
             'Bạn ghé đúng lúc thật. Mình vừa chuẩn bị một góc yên tĩnh… cũng có nghĩ đến bạn một chút. Chào mừng bạn nhé!',
         ]), [], 'welcome');
+    }
+    if ($nonbookRequest) {
+        unset($state['service_topic'], $state['subject'], $state['product_ids']);
+        $state['mode'] = 'nonbook';
+        $state['nonbook_request_count'] = min(2, (int)($state['nonbook_request_count'] ?? 0) + 1);
+        if ($state['nonbook_request_count'] === 1) {
+            $reply = bb_maid_reply($message, 'BookStory là cửa hàng sách, hiện không bán mặt hàng này. Bạn có thể xem các đầu sách ở trang Cửa hàng nhé.', [], 'apology');
+        } else {
+            $generated = bb_persona_answer($message, [], 'nonbook_repeat');
+            $answer = $generated['answer'] ?? 'Bạn lại hỏi món đó nữa à? Mình chỉ bán sách thôi, hông có món ấy đâu nhé. Hay để mình cùng bạn chọn một cuốn sách ở Cửa hàng nha?';
+            $reply = bb_maid_reply($message, $answer, [], $generated['emotion'] ?? 'shy', $generated['source'] ?? 'rules');
+        }
+        global $config;
+        $reply['links'] = [['label' => 'Cửa hàng sách', 'url' => rtrim((string)($config['site_base_path'] ?? ''), '/') . '/pages/shop.php']];
+        return $reply;
     }
     $faq = bb_faq_context($message, $state['service_topic'] ?? null);
     if ($faq) {
@@ -260,8 +277,9 @@ function bb_persona_answer(string $message, array $products, string $intent): ?a
     // Loại điểm xếp hạng khỏi fingerprint để cùng sách/cùng dữ kiện dùng được cache.
     $snapshot = array_map(fn($row) => array_intersect_key($row, array_flip(['id', 'name', 'description', 'category', 'price', 'stock'])), $products);
     $modelMessage = bb_model_text($message);
-    $history = !$products ? array_slice(array_values(array_filter($state['turns'], fn($turn) => ($turn['mode'] ?? '') === 'social' && bb_model_text($turn['user']) !== $modelMessage && $turn['assistant'] !== BB_CLARIFY_MESSAGE && $turn['assistant'] !== BB_BUSY_MESSAGE)), -2) : [];
-    $signature = hash('sha256', json_encode([$intent, $snapshot, $modelMessage, $history, $config['persona_prompt'] ?? '', $config['ollama']['model'] ?? '', $config['ollama']['endpoint'] ?? '', 'maid-ai-routing-v4'], JSON_UNESCAPED_UNICODE));
+    $historyMode = $intent === 'nonbook_repeat' ? 'nonbook' : 'social';
+    $history = !$products ? array_slice(array_values(array_filter($state['turns'], fn($turn) => ($turn['mode'] ?? '') === $historyMode && ($intent === 'nonbook_repeat' || bb_model_text($turn['user']) !== $modelMessage) && $turn['assistant'] !== BB_CLARIFY_MESSAGE && $turn['assistant'] !== BB_BUSY_MESSAGE)), -2) : [];
+    $signature = hash('sha256', json_encode([$intent, $snapshot, $modelMessage, $history, $config['persona_prompt'] ?? '', $config['ollama']['model'] ?? '', $config['ollama']['endpoint'] ?? '', 'maid-ai-routing-v9'], JSON_UNESCAPED_UNICODE));
     foreach ($state['cache'] as $key => $item) if ($item['expires'] < time()) unset($state['cache'][$key]);
     if (isset($state['cache'][$signature])) {
         $cached = &$state['cache'][$signature];
@@ -281,8 +299,12 @@ function bb_persona_answer(string $message, array $products, string $intent): ?a
         $messages = [['role' => 'system', 'content' => $system], ['role' => 'user', 'content' => $user]];
         $format = ['type' => 'object', 'properties' => ['replies' => ['type' => 'array', 'items' => ['type' => 'string'], 'minItems' => 2, 'maxItems' => 2]], 'required' => ['replies']];
     } else {
-        $system = $persona . ' Tự hiểu ý và cảm xúc từ lời mới cùng lịch sử hội thoại để trò chuyện, không ép quay lại mua sách. Tôn trọng khi bạn muốn dừng. Không gán gu theo tuổi/giới. Nếu hỏi tư vấn mua sản phẩm khác hoặc thông tin ngoài phạm vi cửa hàng và giao tiếp cá nhân, từ chối nhẹ nhàng. Không bịa số liệu hay chính sách web. understood=true khi lời nhắn có nghĩa, dù bạn chưa biết nguyên nhân hay chi tiết; hãy phản hồi phần đã hiểu rồi hỏi thêm nhẹ nhàng nếu cần. Chỉ đặt understood=false khi lời nhắn vô nghĩa hoặc thật sự không xác định được ý, và trả đúng: ' . BB_CLARIFY_MESSAGE . ' Ký tự trang trí không làm thay đổi ý câu. emotion thể hiện thái độ đáp của trợ lý: listening khi lắng nghe/thấu hiểu, confused chỉ khi chưa hiểu ý. Trả JSON với understood (boolean), emotion (tên GIF phù hợp), replies (hai lời đáp khác cách nói).';
-        $system .= ' Bạn chính là Syaoran Maid; người dùng nói “bạn” là đang gọi bạn, không phải gọi một Syaoran khác. Khi người dùng khen bạn, hãy cảm ơn hơi ngượng, khiêm tốn và tự nhiên; đừng tự nhận mình đẹp hay giỏi, cũng đừng hỏi “Syaoran nói vậy à?”. Có thể dùng một kaomoji, dấu tim hoặc một từ TeenCode quen thuộc như “hông”, “nha” khi hợp, không dùng dồn dập.';
+        if ($intent === 'nonbook_repeat') {
+            $system = 'Bạn là Syaoran Maid của BookStory, một cửa hàng CHỈ BÁN SÁCH. Đây là LẦN THỨ HAI khách hỏi mua mặt hàng ngoài sách sau khi đã được nhắc. NGAY LƯỢT NÀY, mở đầu bằng một câu trêu nhẹ kiểu tsundere như “Ơ kìa, lại hỏi món ấy à?” hoặc “Bạn cố tình trêu mình đấy hả?”, rồi nói rõ BookStory không bán món đó và khéo mời xem sách. Không mỉa mai, không nhận bán, báo giá hay nói có sẵn mặt hàng đó. Không bịa tên sách, giá, tồn kho. Mỗi lời đáp ngắn, tự nhiên. Trả JSON: understood=true, emotion="shy", replies gồm hai cách đáp khác nhau.';
+        } else {
+            $system = $persona . ' BookStory chỉ bán sách. Có thể trò chuyện về chuyện đời thường, kể cả giày dép, nhưng tuyệt đối không nhận bán, có sẵn, giữ hàng, báo giá hay tư vấn chọn mua sản phẩm ngoài sách. Nếu khách muốn mua sản phẩm khác, nói rõ BookStory không bán mặt hàng đó. Tự hiểu ý và cảm xúc từ lời mới cùng lịch sử hội thoại để trò chuyện, không ép quay lại mua sách. Tôn trọng khi bạn muốn dừng. Không gán gu theo tuổi/giới. Không bịa số liệu hay chính sách web. understood=true khi lời nhắn có nghĩa, dù bạn chưa biết nguyên nhân hay chi tiết; hãy phản hồi phần đã hiểu rồi hỏi thêm nhẹ nhàng nếu cần. Chỉ đặt understood=false khi lời nhắn vô nghĩa hoặc thật sự không xác định được ý, và trả đúng: ' . BB_CLARIFY_MESSAGE . ' Ký tự trang trí không làm thay đổi ý câu. emotion thể hiện thái độ đáp của trợ lý: listening khi lắng nghe/thấu hiểu, confused chỉ khi chưa hiểu ý. Trả JSON với understood (boolean), emotion (tên GIF phù hợp), replies (hai lời đáp khác cách nói).';
+            $system .= ' Bạn chính là Syaoran Maid; người dùng nói “bạn” là đang gọi bạn, không phải gọi một Syaoran khác. Khi người dùng khen bạn, hãy cảm ơn hơi ngượng, khiêm tốn và tự nhiên; đừng tự nhận mình đẹp hay giỏi, cũng đừng hỏi “Syaoran nói vậy à?”. Có thể dùng một kaomoji, dấu tim hoặc một từ TeenCode quen thuộc như “hông”, “nha” khi hợp, không dùng dồn dập.';
+        }
         $messages = [['role' => 'system', 'content' => $system]];
         foreach ($history as $turn) {
             $messages[] = ['role' => 'user', 'content' => bb_model_text($turn['user'])];
@@ -322,7 +344,14 @@ function bb_persona_answer(string $message, array $products, string $intent): ?a
     $replies = array_values(array_unique(array_map(fn($value) => bb_short_reply(preg_replace(['/\b(?:Cậu|cậu)\b/u', '/\b(?:Tớ|tớ|Tôi|tôi|Em|em)\b/u'], ['bạn', 'mình'], $value) ?? '', $products ? 200 : 240), array_filter($decoded['replies'], 'is_string'))));
     // Các giá trị số/giá phải đi qua nhánh PHP, tránh model đổi đơn vị hoặc tự bịa.
     $replies = array_values(array_filter($replies, function ($value) use ($products, $intent) {
-        if (!$products) return $value !== '' && !preg_match('/\b(?:you|your|asking|about me|I am|I\x27m)\b/i', $value);
+        if (!$products) {
+            if ($intent === 'nonbook_repeat') {
+                $normalized = bb_normalize_text($value);
+                return str_contains(' ' . $normalized . ' ', ' sach ')
+                    && preg_match('/\b(?:khong ban|hong ban|khong co|hong co|chi ban|ban sach thoi|cua hang sach)\b/', $normalized);
+            }
+            return $value !== '' && !preg_match('/\b(?:you|your|asking|about me|I am|I\x27m)\b/i', $value);
+        }
         $withoutTitles = str_replace(array_column($products, 'name'), '', $value);
         if (preg_match('/\b(?:anh|chị|ông|bà|chủ nhân|cậu chủ|cô chủ)\b/iu', $withoutTitles)) return false;
         if (preg_match('/(?:sinh viên|nam giới|nữ giới|người hướng nội|người hướng ngoại).{0,18}(?:thích|nên|thường)/iu', $value)) return false;
@@ -345,6 +374,18 @@ function bb_persona_answer(string $message, array $products, string $intent): ?a
             && !preg_match('/facts|context|nguồn (khác|ngoài)|tìm (hiểu|kiếm).*khác|internet|wikipedia|https?:|tác giả|còn hàng|hết hàng|giá bán|sakura|hầu gái tên|tôi sẽ|mình sẽ cố|yêu cầu tóm tắt|không thể thêm/iu', $value)
             && (!$products || !preg_match('/mình là|tôi là/iu', $value));
     }));
+    if ($intent === 'nonbook_repeat') {
+        foreach ($replies as &$reply) {
+            if (!preg_match('/\b(?:lai hoi|hoi nua|treu|co tinh|thu minh|hoi hoai|oi kia|ua lai)\b/', bb_normalize_text($reply))) {
+                $reply = 'Ơ kìa, bạn đang trêu mình đấy à? ' . $reply;
+            }
+            if (!preg_match('/\b(?:xem sach|chon sach|mua sach|tim sach|doc sach|cuon sach|thu mot cuon)\b/', bb_normalize_text($reply))) {
+                $reply = rtrim(bb_short_reply($reply, 180), '.!? ') . '. Hay mình cùng chọn một cuốn sách nhé?';
+            }
+            $reply = bb_short_reply($reply, 240);
+        }
+        unset($reply);
+    }
     $fromAI = count($replies) > 0;
     if ($fromAI && $products && $intent === 'content') {
         foreach ($replies as $index => &$reply) {
@@ -353,8 +394,10 @@ function bb_persona_answer(string $message, array $products, string $intent): ?a
         unset($reply);
     }
     if (!$replies) {
-        $replies = bb_grounded_replies($products, $intent);
-        if (!$products) $emotion = 'confused';
+        $replies = $intent === 'nonbook_repeat'
+            ? ['Lại hỏi món đó à? Mình chỉ bán sách thôi, hông có món ấy đâu. Để mình dẫn bạn qua Cửa hàng sách nha?', 'Bạn trêu mình nữa rồi... BookStory không bán món ấy đâu. Xem sách cùng mình nhé?']
+            : bb_grounded_replies($products, $intent);
+        if (!$products) $emotion = $intent === 'nonbook_repeat' ? 'shy' : 'confused';
     }
     $aiSources = array_fill(0, count($replies), $fromAI);
     if (count($replies) < 2) { $replies[] = $products ? bb_grounded_replies($products, $intent)[1] : $replies[0]; $aiSources[] = !$products && $fromAI; }

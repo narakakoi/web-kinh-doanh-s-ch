@@ -80,6 +80,18 @@ function bb_is_book_related(string $message): bool
     return bb_matches_configured_keyword($message, 'book_topic_keywords');
 }
 
+/** Chỉ chặn yêu cầu giao dịch rõ ràng về mặt hàng ngoài sách, không chặn lời tâm sự. */
+function bb_nonbook_product_request(string $message): bool
+{
+    if (bb_is_book_related($message)) return false;
+    $text = ' ' . bb_normalize_text($message) . ' ';
+    if (!bb_matches_configured_keyword($message, 'nonbook_product_keywords')) return false;
+    $storeRequest = preg_match('/\b(?:shop|cua hang|bookstory|bao gia|gia bao nhieu|con hang|dat hang|ship|giao hang|co ban|ban cho|ban giay|ban doi|ban hang)\b/', $text) === 1;
+    $buyRequest = preg_match('/\b(?:mua|dat mua|tu van|goi y)\b/', $text) === 1;
+    $personalStory = preg_match('/\b(?:nhung|ma|vi|me|bo|ba|gia dinh|buon|tam su|phan van)\b/', $text) === 1;
+    return $storeRequest || ($buyRequest && !$personalStory);
+}
+
 function bb_is_book_content_question(string $message): bool
 {
     return bb_matches_configured_keyword($message, 'book_content_keywords');
