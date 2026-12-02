@@ -41,10 +41,46 @@ function bb_model_text(string $text): string
     return $words ? implode(' ', $words) : $text;
 }
 
-/** Một nét biểu cảm ở tối đa mỗi ba lượt vui vẻ; giữ nguyên lời an ủi và dữ kiện. */
-function bb_expressive_reply(string $answer, string $emotion, string $status): string
+/** Nhận lời khen hướng tới Syaoran, không nhầm với lời khen sách hay câu hỏi về bản thân khách. */
+function bb_is_maid_compliment(string $message): bool
+{
+    $text = bb_normalize_text($message);
+    return preg_match('/\b(?:ban|syaoran|maid|bookbot)\b.{0,35}\b(?:dep|xinh|de thuong|dang yeu|cute|gioi|tot bung)\b/', $text) === 1
+        || preg_match('/\b(?:thich|yeu|quy|men)\s+(?:ban|syaoran|maid|bookbot)\b/', $text) === 1;
+}
+
+/** Lời khen nên có nét ngượng đáng yêu; các câu khác chỉ điểm xuyết khi phù hợp. */
+function bb_expressive_reply(string $message, string $answer, string $emotion, string $status, bool $hasProducts = false): string
 {
     $answer = bb_short_reply($answer);
+    if ($status === 'ready' && !$hasProducts && $answer !== BB_CLARIFY_MESSAGE && bb_is_maid_compliment($message)) {
+        $state = &bb_conversation();
+        $turn = (int)($state['choices']['compliment_turn'] ?? 0);
+        $state['choices']['compliment_turn'] = $turn + 1;
+        // Không giữ câu AI tự nhận mình đẹp/giỏi; nhận lời khen khiêm tốn và hơi tsundere.
+        $normalizedAnswer = bb_normalize_text($answer);
+        if (preg_match('/^(?:dung vay|chinh xac|tat nhien|syaoran biet|minh biet)/', $normalizedAnswer)
+            || preg_match('/\bsyaoran\b/', $normalizedAnswer)) {
+            $answer = [
+                'N-nói thế làm mình ngượng đấy. Cảm ơn bạn nha.',
+                'Hông có đâu... nhưng bạn khen vậy, mình vui lắm đó.',
+                'Khen mình nữa là mình đỏ mặt thật đấy. Cảm ơn bạn nhé.',
+            ][$turn % 3];
+        }
+        $marks = ['(⁄ ⁄•⁄ω⁄•⁄ ⁄)', '♡', '(｡•ᴗ•｡)'];
+        $mark = $marks[$turn % count($marks)];
+        if (preg_match('/[♡♥❥ღᥫᩣᰔᩚ]|[（(][^()（）]{1,32}[)）]/u', $answer)) return $answer;
+        // Một lượt dùng TeenCode nhẹ, không chèn vào mọi câu trả lời.
+        if ($turn % 3 === 1) {
+            $normalizedAnswer = bb_normalize_text($answer);
+            if (preg_match('/\b(?:hong|nha)\b/', $normalizedAnswer)) $mark = '♡';
+            elseif (preg_match('/\bnhe\b/', $normalizedAnswer)) {
+                $answer = preg_replace('/nhé/u', 'nha', $answer, 1) ?? $answer;
+                $mark = '♡';
+            } else $mark = 'Mình ngại đó nha ♡';
+        }
+        return bb_short_reply($answer, 280 - mb_strlen($mark) - 1) . ' ' . $mark;
+    }
     if ($status !== 'ready' || !in_array($emotion, ['welcome', 'happy', 'shy', 'thank_you', 'goodbye'], true)) return $answer;
     // Không thêm vào giá/tồn kho, hoặc câu đã có biểu cảm do model viết.
     if (preg_match('/\d|giá|tồn kho|hết hàng|[♡♥❥ღᥫᩣᰔᩚ✧]|[（(][^()（）]{1,32}[)）]/u', $answer)) return $answer;
@@ -66,7 +102,7 @@ function bb_expressive_reply(string $answer, string $emotion, string $status): s
 function bb_maid_reply(string $message, string $answer, array $products = [], string $emotion = 'talking', string $source = 'rules', string $status = 'ready'): array
 {
     $state = &bb_conversation();
-    $answer = bb_expressive_reply($answer, $emotion, $status);
+    $answer = bb_expressive_reply($message, $answer, $emotion, $status, $products !== []);
     $state['turns'][] = ['user' => mb_substr($message, 0, 180), 'assistant' => $answer, 'mode' => $products ? 'books' : ($state['mode'] ?? 'rules')];
     $state['turns'] = array_slice($state['turns'], -4);
     return [
@@ -240,6 +276,7 @@ function bb_persona_answer(string $message, array $products, string $intent): ?a
         $format = ['type' => 'object', 'properties' => ['replies' => ['type' => 'array', 'items' => ['type' => 'string'], 'minItems' => 2, 'maxItems' => 2]], 'required' => ['replies']];
     } else {
         $system = $persona . ' Tự hiểu ý và cảm xúc từ lời mới cùng lịch sử hội thoại để trò chuyện, không ép quay lại mua sách. Tôn trọng khi bạn muốn dừng. Không gán gu theo tuổi/giới. Nếu hỏi tư vấn mua sản phẩm khác hoặc thông tin ngoài phạm vi cửa hàng và giao tiếp cá nhân, từ chối nhẹ nhàng. Không bịa số liệu hay chính sách web. understood=true khi lời nhắn có nghĩa, dù bạn chưa biết nguyên nhân hay chi tiết; hãy phản hồi phần đã hiểu rồi hỏi thêm nhẹ nhàng nếu cần. Chỉ đặt understood=false khi lời nhắn vô nghĩa hoặc thật sự không xác định được ý, và trả đúng: ' . BB_CLARIFY_MESSAGE . ' Ký tự trang trí không làm thay đổi ý câu. emotion thể hiện thái độ đáp của trợ lý: listening khi lắng nghe/thấu hiểu, confused chỉ khi chưa hiểu ý. Trả JSON với understood (boolean), emotion (tên GIF phù hợp), replies (hai lời đáp khác cách nói).';
+        $system .= ' Bạn chính là Syaoran Maid; người dùng nói “bạn” là đang gọi bạn, không phải gọi một Syaoran khác. Khi người dùng khen bạn, hãy cảm ơn hơi ngượng, khiêm tốn và tự nhiên; đừng tự nhận mình đẹp hay giỏi, cũng đừng hỏi “Syaoran nói vậy à?”. Có thể dùng một kaomoji, dấu tim hoặc một từ TeenCode quen thuộc như “hông”, “nha” khi hợp, không dùng dồn dập.';
         $messages = [['role' => 'system', 'content' => $system]];
         foreach ($history as $turn) {
             $messages[] = ['role' => 'user', 'content' => bb_model_text($turn['user'])];
