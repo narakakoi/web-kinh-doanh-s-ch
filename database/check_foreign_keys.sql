@@ -6,7 +6,7 @@ UNION ALL SELECT 'cart.pid', COUNT(*) FROM cart c LEFT JOIN products p ON p.id =
 UNION ALL SELECT 'wishlist.user_id', COUNT(*) FROM wishlist w LEFT JOIN users u ON u.id = w.user_id WHERE u.id IS NULL
 UNION ALL SELECT 'wishlist.pid', COUNT(*) FROM wishlist w LEFT JOIN products p ON p.id = w.pid WHERE p.id IS NULL
 UNION ALL SELECT 'orders.user_id', COUNT(*) FROM orders o LEFT JOIN users u ON u.id = o.user_id WHERE u.id IS NULL
-UNION ALL SELECT 'message.user_id', COUNT(*) FROM message m LEFT JOIN users u ON u.id = m.user_id WHERE u.id IS NULL;
+UNION ALL SELECT 'message.user_id', COUNT(*) FROM message m LEFT JOIN users u ON u.id = m.user_id WHERE m.user_id IS NOT NULL AND u.id IS NULL;
 
 -- If the chatbot tables are installed, check these relationships too.
 SELECT 'ai_book_interactions.user_id' AS relationship, COUNT(*) AS orphan_count FROM ai_book_interactions i LEFT JOIN users u ON u.id = i.user_id WHERE i.user_id IS NOT NULL AND u.id IS NULL

@@ -155,7 +155,7 @@ $total_senders = count($unique_senders);
                         <div class="t-avatar"><i class="fas fa-user-circle"></i></div>
                         <div class="t-sender-meta">
                            <h3><?php echo htmlspecialchars($fetch_message['name']); ?></h3>
-                           <span>Mã khách hàng: #<?php echo (int)$fetch_message['user_id']; ?></span>
+                           <span><?php echo $fetch_message['user_id'] === null ? 'Khách chưa đăng nhập' : 'Mã khách hàng: #' . (int)$fetch_message['user_id']; ?></span>
                         </div>
                      </div>
                      <span class="t-ticket-badge"><i class="fas fa-ticket-alt"></i> Phiếu #<?php echo $mid; ?></span>

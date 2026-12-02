@@ -8,25 +8,36 @@ if (!isset($conn) || !($conn instanceof mysqli)) {
 
 session_start();
 $user_id = (int) ($_SESSION['user_id'] ?? 0);
+$_SESSION['contact_csrf'] ??= bin2hex(random_bytes(32));
 
-// Giữ nguyên các tên trường và cách lưu bảng message của nhóm.
 if (isset($_POST['send'])) {
-    if ($user_id <= 0) {
-        header('Location: login.php', true, 303);
-        exit();
-    }
-
-    $name = mysqli_real_escape_string($conn, trim((string) ($_POST['name'] ?? '')));
-    $email = mysqli_real_escape_string($conn, trim((string) ($_POST['email'] ?? '')));
-    $number = mysqli_real_escape_string($conn, trim((string) ($_POST['number'] ?? '')));
-    $msg = mysqli_real_escape_string($conn, trim((string) ($_POST['message'] ?? '')));
-    $select_message = mysqli_query($conn, "SELECT * FROM `message` WHERE name = '$name' AND email = '$email' AND number = '$number' AND message = '$msg'") or die('query failed');
-
-    if (mysqli_num_rows($select_message) > 0) {
-        $message[] = 'Tin nhắn đã được gửi!';
+    $name = trim((string) ($_POST['name'] ?? ''));
+    $email = trim((string) ($_POST['email'] ?? ''));
+    $number = trim((string) ($_POST['number'] ?? ''));
+    $msg = trim((string) ($_POST['message'] ?? ''));
+    $token = (string) ($_POST['contact_csrf'] ?? '');
+    if (!hash_equals($_SESSION['contact_csrf'], $token)) {
+        http_response_code(400);
+        $message[] = 'Phiên gửi tin nhắn đã hết hạn. Bạn tải lại trang và thử lại nhé.';
+    } elseif ($name === '' || $email === '' || $number === '' || $msg === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)
+        || mb_strlen($name) > 100 || mb_strlen($email) > 255 || mb_strlen($number) > 30 || mb_strlen($msg) > 4000) {
+        $message[] = 'Bạn kiểm tra lại họ tên, email, số điện thoại và nội dung tin nhắn nhé.';
     } else {
-        mysqli_query($conn, "INSERT INTO `message`(user_id, name, email, number, message) VALUES('$user_id', '$name', '$email', '$number', '$msg')") or die('query failed');
-        $message[] = 'Tin nhắn gửi thành công!';
+        $check = $conn->prepare('SELECT id FROM `message` WHERE name = ? AND email = ? AND number = ? AND message = ? LIMIT 1');
+        $check->bind_param('ssss', $name, $email, $number, $msg);
+        $check->execute();
+        $check->store_result();
+        $duplicate = $check->num_rows > 0;
+        $check->close();
+        if (!$duplicate) {
+            $linkedUserId = $user_id > 0 ? $user_id : null;
+            $insert = $conn->prepare('INSERT INTO `message` (user_id, name, email, number, message) VALUES (?, ?, ?, ?, ?)');
+            $insert->bind_param('issss', $linkedUserId, $name, $email, $number, $msg);
+            $insert->execute();
+            $insert->close();
+        }
+        $_SESSION['contact_csrf'] = bin2hex(random_bytes(32));
+        $message[] = $duplicate ? 'Tin nhắn đã được gửi!' : 'Tin nhắn gửi thành công!';
     }
 }
 ?>
@@ -73,16 +84,13 @@ if (isset($_POST['send'])) {
          <div class="bs-contact-form-card">
             <div class="bs-contact-form-heading">
                <h2>Gửi lời nhắn</h2>
-               <?php if ($user_id > 0): ?>
-                  <p>Điền vài thông tin cơ bản để BookStory có thể liên hệ lại với bạn.</p>
-               <?php endif; ?>
+               <p>Điền vài thông tin cơ bản để BookStory có thể liên hệ lại với bạn.</p>
             </div>
-            <?php if ($user_id > 0): ?>
                <?php if (!empty($message)): ?>
                   <?php foreach ($message as $feedback): ?><p class="bs-contact-notice" role="status"><?= htmlspecialchars((string) $feedback, ENT_QUOTES, 'UTF-8') ?></p><?php endforeach; ?>
                <?php endif; ?>
-               <!-- Giữ nguyên tên trường name/email/number/message và name=send để PHP xử lý như cũ. -->
                <form action="" method="POST" class="bs-contact-form">
+                  <input type="hidden" name="contact_csrf" value="<?= htmlspecialchars($_SESSION['contact_csrf'], ENT_QUOTES, 'UTF-8') ?>">
                   <div class="bs-contact-field"><label for="bs-contact-name">Họ và tên <span>*</span></label><input id="bs-contact-name" type="text" name="name" placeholder="Tên của bạn" autocomplete="name" maxlength="100" required></div>
                   <div class="bs-contact-row">
                      <div class="bs-contact-field"><label for="bs-contact-email">Email <span>*</span></label><input id="bs-contact-email" type="email" name="email" placeholder="email@example.com" autocomplete="email" maxlength="255" required></div>
@@ -92,9 +100,6 @@ if (isset($_POST['send'])) {
                   <button type="submit" name="send" value="1" class="bs-contact-submit">Gửi tin nhắn</button>
                   <p class="bs-contact-privacy">Lưu ý: Không gửi mật khẩu hoặc thông tin thanh toán qua biểu mẫu.</p>
                </form>
-            <?php else: ?>
-               <a href="login.php" class="btn">Đăng nhập để gửi lời nhắn</a>
-            <?php endif; ?>
          </div>
       </div>
    </section>

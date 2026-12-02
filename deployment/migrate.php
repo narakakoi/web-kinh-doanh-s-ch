@@ -24,7 +24,7 @@ $relationships = [
     ['wishlist', 'user_id', 'users', 'id', false],
     ['wishlist', 'pid', 'products', 'id', false],
     ['orders', 'user_id', 'users', 'id', false],
-    ['message', 'user_id', 'users', 'id', false],
+    ['message', 'user_id', 'users', 'id', true],
 ];
 $chatbotTables = ['ai_book_interactions', 'ai_book_chat_messages'];
 $installedChatbot = [];
@@ -47,6 +47,13 @@ foreach ($relationships as [$child, $column, $parent, $parentColumn, $nullable])
         fwrite(STDERR, "Cannot add foreign keys: {$child}.{$column} has {$orphans} orphaned rows.\n");
         exit(1);
     }
+}
+
+// Khách chưa đăng nhập vẫn có thể gửi liên hệ: user_id của họ là NULL.
+$messageUserColumn = $conn->query("SELECT IS_NULLABLE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'message' AND COLUMN_NAME = 'user_id'")->fetch_assoc();
+if (($messageUserColumn['IS_NULLABLE'] ?? '') === 'NO') {
+    $conn->query('ALTER TABLE `message` MODIFY `user_id` INT UNSIGNED NULL');
+    echo "Enabled guest contact messages.\n";
 }
 
 // Older BookBot installs used BIGINT for IDs that reference INT UNSIGNED keys.
