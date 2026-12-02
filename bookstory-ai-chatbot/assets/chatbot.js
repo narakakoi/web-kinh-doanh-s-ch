@@ -28,7 +28,7 @@
     return el;
   };
 
-  function addMessage(text, type = 'bot', emotion = '', position = 'after') {
+  function addMessage(text, type = 'bot', emotion = '', position = 'after', links = []) {
     const bubble = element('div', 'bb-message ' + (type === 'user' ? 'bb-user' : 'bb-bot'));
     if (type !== 'user' && expressions.has(emotion)) {
       const gif = document.createElement('img');
@@ -42,6 +42,17 @@
       bubble.appendChild(gif);
     }
     bubble.appendChild(element('span', 'bb-message-text', text));
+    if (type !== 'user' && Array.isArray(links) && links.length) {
+      const list = element('div', 'bb-service-links');
+      links.slice(0, 3).forEach(item => {
+        const url = typeof item?.url === 'string' ? item.url : '';
+        if (!url.startsWith('/') || url.startsWith('//') || url.includes('\\')) return;
+        const link = element('a', 'bb-service-link', item.label || 'Mở trang');
+        link.href = url;
+        list.appendChild(link);
+      });
+      if (list.childElementCount) bubble.appendChild(list);
+    }
     messages.appendChild(bubble);
     messages.scrollTop = messages.scrollHeight;
     return bubble;
@@ -161,7 +172,7 @@
     try {
       const data = await request('/api/chat.php', { message });
       waiting.remove();
-      const reply = addMessage(data.answer || busyMessage, 'bot', data.emotion || 'talking', data.gif_position);
+      const reply = addMessage(data.answer || busyMessage, 'bot', data.emotion || 'talking', data.gif_position, data.links);
       if (Array.isArray(data.products) && data.products.length) {
         const holder = element('div', 'bb-recommend-grid bb-chat-products');
         holder.appendChild(productCard(data.products[0]));

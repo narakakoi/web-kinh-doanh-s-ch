@@ -215,6 +215,9 @@
 #bookbot-root .bb-expression-after { float: right; margin: 0 0 3px 8px; }
 #bookbot-root .bb-bot::after { content: ''; display: block; clear: both; }
 #bookbot-root .bb-message-text { white-space: pre-wrap; text-transform: none; }
+  #bookbot-root .bb-service-links { display: flex; flex-wrap: wrap; gap: 6px; clear: both; margin-top: 9px; }
+  #bookbot-root .bb-service-link { display: inline-flex; align-items: center; padding: 5px 10px; border: 1px solid var(--bb-line); border-radius: 999px; background: #fff; color: var(--bb-primary); font-size: 12px; font-weight: 700; text-decoration: none; }
+  #bookbot-root .bb-service-link:hover, #bookbot-root .bb-service-link:focus-visible { background: #f3eaf9; text-decoration: underline; }
 #bookbot-root .bb-chat-products .bb-product-link { grid-template-columns: 40px minmax(0, 1fr); gap: 9px; padding: 8px 10px; }
 #bookbot-root .bb-chat-products .bb-product-image { width: 40px; height: 52px; }
 #bookbot-root .bb-chat-products .bb-product-reason { display: none; }

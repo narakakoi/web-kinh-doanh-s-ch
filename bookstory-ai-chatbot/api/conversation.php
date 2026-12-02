@@ -181,9 +181,15 @@ function bb_chat_reply(string $message): array
             'Bạn ghé đúng lúc thật. Mình vừa chuẩn bị một góc yên tĩnh… cũng có nghĩ đến bạn một chút. Chào mừng bạn nhé!',
         ]), [], 'welcome');
     }
-    $serviceRequest = preg_match('/giao hang|van chuyen|\bship\b|thanh toan|tra tien|chuyen khoan|\bcod\b|doi tra|hoan tien|tra hang|doi sach|lien he|hotline|cham soc khach hang/', $text);
-    $faq = $serviceRequest ? bb_faq_context($message) : [];
-    if ($faq) return bb_maid_reply($message, 'Để mình xem giúp nhé. ' . implode(' ', array_values($faq)), [], 'bow');
+    $faq = bb_faq_context($message, $state['service_topic'] ?? null);
+    if ($faq) {
+        $state['service_topic'] = $faq['topic'];
+        $state['mode'] = 'service';
+        $reply = bb_maid_reply($message, $faq['answer'], [], 'bow');
+        $reply['links'] = $faq['links'];
+        return $reply;
+    }
+    unset($state['service_topic']);
     $recommendRequest = preg_match('/goi y|de xuat|nen doc|nen mua|gioi thieu|\b(?:recommend(?:ation|ations)?|suggest(?:ion|ions)?)\b|\b(?:sach|cuon|quyen|truyen) khac\b/', $text) === 1;
     $explicitBook = bb_is_book_related($message) || preg_match('/cuon|quyen|ngan sach/', $text) || $recommendRequest;
     if ($explicitBook && preg_match('/cho (be|tre|con)|thieu nhi/', $text) && preg_match('/\d+ tuoi/', $text) && !preg_match('/tranh|lich su|dong vat|khoa hoc|co tich/', $text)) {
