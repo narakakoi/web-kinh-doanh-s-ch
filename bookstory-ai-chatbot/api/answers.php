@@ -31,6 +31,12 @@ function bb_faq_context(string $message, ?string $previousTopic = null): array
         && preg_match('/^(?:o dau|cho nao|trang nao|link|duong dan|mo o dau|xem o dau|vao dau|bam dau|cho minh link|gui link|co link khong)(?: .*)?$/', $normalized)) {
         $topic = $previousTopic;
     }
+    if ($topic === null && $previousTopic === 'password_recovery' && (
+        preg_match('/^(?:vay gio lam sao|gio lam sao|lam sao bay gio|phai lam sao|gio sao|gui chua|gui di|giup minh|oke|ok|duoc roi)$/', $normalized)
+        || filter_var(trim($message), FILTER_VALIDATE_EMAIL)
+    )) {
+        $topic = 'password_recovery';
+    }
     if ($topic === null) return [];
 
     $answer = match ($topic) {
@@ -41,6 +47,13 @@ function bb_faq_context(string $message, ?string $previousTopic = null): array
     };
     if ($topic === 'contact' && preg_match('/hotline|so dien thoai|dia chi cua hang|email cua hang/', $normalized)) {
         $answer = 'Website chưa công bố số hotline, địa chỉ hay email liên hệ trực tiếp. Bạn có thể gửi lời nhắn qua trang Liên hệ để được hỗ trợ.';
+    }
+    if ($topic === 'password_recovery' && $previousTopic === 'password_recovery') {
+        if (filter_var(trim($message), FILTER_VALIDATE_EMAIL)) {
+            $answer = 'Mình không thể xác minh hay đặt lại mật khẩu ngay trong chat. Bạn đừng gửi thêm thông tin tài khoản ở đây; hãy mở trang Liên hệ để gửi yêu cầu hỗ trợ nhé.';
+        } elseif (preg_match('/^(?:gui chua|gui di|giup minh|oke|ok|duoc roi)$/', $normalized)) {
+            $answer = 'Mình không thể gửi yêu cầu thay bạn. Website chưa hỗ trợ tự đặt lại mật khẩu; bạn hãy bấm Trang Liên hệ bên dưới để gửi yêu cầu hỗ trợ nhé.';
+        }
     }
     if ($answer === '') return [];
 
@@ -55,6 +68,7 @@ function bb_faq_context(string $message, ?string $previousTopic = null): array
         'browse' => [['Cửa hàng', 'pages/shop.php'], ['Tìm kiếm sách', 'pages/search_page.php']],
         'wishlist' => [['Sách yêu thích', 'pages/wishlist.php']],
         'coupon' => [['Ưu đãi hiện có', 'index.php#bs-offers-title'], ['Trang thanh toán', 'pages/checkout.php']],
+        'password_recovery' => [['Trang Liên hệ', 'pages/contact.php']],
         'account' => [['Đăng nhập', 'pages/login.php'], ['Đăng ký', 'pages/register.php']],
         'warranty' => [['Trang Liên hệ', 'pages/contact.php']],
         'installment' => [['Trang thanh toán', 'pages/checkout.php']],
