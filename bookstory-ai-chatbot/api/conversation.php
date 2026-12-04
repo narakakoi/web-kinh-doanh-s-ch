@@ -41,6 +41,23 @@ function bb_model_text(string $text): string
     return $words ? implode(' ', $words) : $text;
 }
 
+/** Mở rộng đại từ viết tắt của khách trong ngữ cảnh tâm sự, không đổi tin nhắn hiển thị. */
+function bb_social_model_text(string $text): string
+{
+    $clean = bb_model_text($text);
+    return preg_replace('/(?<![\p{L}\p{N}])t(?![\p{L}\p{N}])/iu', 'tôi', $clean) ?? $clean;
+}
+
+/** Sửa đại từ model lỡ gán cảm xúc hoặc lời khuyên của khách cho chính trợ lý. */
+function bb_social_reply_perspective(string $reply): string
+{
+    $reply = preg_replace('/\b(khiến|làm) mình (?=cảm thấy\b|buồn\b|mệt\b|đau lòng\b|tổn thương\b|cô đơn\b)/iu', '$1 bạn ', $reply) ?? $reply;
+    $reply = preg_replace('/([.!?]\s+)mình có thể thử\b/iu', '$1Bạn có thể thử', $reply) ?? $reply;
+    $reply = preg_replace('/([.!?]\s+)mình (nên|cần|hãy|thử)\b/iu', '$1Bạn $2', $reply) ?? $reply;
+    $reply = preg_replace('/([.!?]\s+)mình\b/u', '$1Mình', $reply) ?? $reply;
+    return $reply;
+}
+
 /** Nhận lời khen hướng tới Syaoran, không nhầm với lời khen sách hay câu hỏi về bản thân khách. */
 function bb_is_maid_compliment(string $message): bool
 {
@@ -276,10 +293,10 @@ function bb_persona_answer(string $message, array $products, string $intent): ?a
     $facts = array_map(fn($row) => ['name' => (string)$row['name'], 'description' => mb_substr(strip_tags((string)($row['description'] ?? '')), 0, 320), 'category' => (string)($row['category'] ?? '')], array_slice($products, 0, 1));
     // Loại điểm xếp hạng khỏi fingerprint để cùng sách/cùng dữ kiện dùng được cache.
     $snapshot = array_map(fn($row) => array_intersect_key($row, array_flip(['id', 'name', 'description', 'category', 'price', 'stock'])), $products);
-    $modelMessage = bb_model_text($message);
+    $modelMessage = $intent === 'social' ? bb_social_model_text($message) : bb_model_text($message);
     $historyMode = $intent === 'nonbook_repeat' ? 'nonbook' : 'social';
-    $history = !$products ? array_slice(array_values(array_filter($state['turns'], fn($turn) => ($turn['mode'] ?? '') === $historyMode && ($intent === 'nonbook_repeat' || bb_model_text($turn['user']) !== $modelMessage) && $turn['assistant'] !== BB_CLARIFY_MESSAGE && $turn['assistant'] !== BB_BUSY_MESSAGE)), -2) : [];
-    $signature = hash('sha256', json_encode([$intent, $snapshot, $modelMessage, $history, $config['persona_prompt'] ?? '', $config['ollama']['model'] ?? '', $config['ollama']['endpoint'] ?? '', 'maid-ai-routing-v9'], JSON_UNESCAPED_UNICODE));
+    $history = !$products ? array_slice(array_values(array_filter($state['turns'], fn($turn) => ($turn['mode'] ?? '') === $historyMode && ($intent === 'nonbook_repeat' || bb_social_model_text($turn['user']) !== $modelMessage) && $turn['assistant'] !== BB_CLARIFY_MESSAGE && $turn['assistant'] !== BB_BUSY_MESSAGE)), -2) : [];
+    $signature = hash('sha256', json_encode([$intent, $snapshot, $modelMessage, $history, $config['persona_prompt'] ?? '', $config['ollama']['model'] ?? '', $config['ollama']['endpoint'] ?? '', 'maid-ai-routing-v16'], JSON_UNESCAPED_UNICODE));
     foreach ($state['cache'] as $key => $item) if ($item['expires'] < time()) unset($state['cache'][$key]);
     if (isset($state['cache'][$signature])) {
         $cached = &$state['cache'][$signature];
@@ -302,24 +319,30 @@ function bb_persona_answer(string $message, array $products, string $intent): ?a
         if ($intent === 'nonbook_repeat') {
             $system = 'Bạn là Syaoran Maid của BookStory, một cửa hàng CHỈ BÁN SÁCH. Đây là LẦN THỨ HAI khách hỏi mua mặt hàng ngoài sách sau khi đã được nhắc. NGAY LƯỢT NÀY, mở đầu bằng một câu trêu nhẹ kiểu tsundere như “Ơ kìa, lại hỏi món ấy à?” hoặc “Bạn cố tình trêu mình đấy hả?”, rồi nói rõ BookStory không bán món đó và khéo mời xem sách. Không mỉa mai, không nhận bán, báo giá hay nói có sẵn mặt hàng đó. Không bịa tên sách, giá, tồn kho. Mỗi lời đáp ngắn, tự nhiên. Trả JSON: understood=true, emotion="shy", replies gồm hai cách đáp khác nhau.';
         } else {
-            $system = $persona . ' BookStory chỉ bán sách. Có thể trò chuyện về chuyện đời thường, kể cả giày dép, nhưng tuyệt đối không nhận bán, có sẵn, giữ hàng, báo giá hay tư vấn chọn mua sản phẩm ngoài sách. Nếu khách muốn mua sản phẩm khác, nói rõ BookStory không bán mặt hàng đó. Tự hiểu ý và cảm xúc từ lời mới cùng lịch sử hội thoại để trò chuyện, không ép quay lại mua sách. Tôn trọng khi bạn muốn dừng. Không gán gu theo tuổi/giới. Không bịa số liệu hay chính sách web. understood=true khi lời nhắn có nghĩa, dù bạn chưa biết nguyên nhân hay chi tiết; hãy phản hồi phần đã hiểu rồi hỏi thêm nhẹ nhàng nếu cần. Chỉ đặt understood=false khi lời nhắn vô nghĩa hoặc thật sự không xác định được ý, và trả đúng: ' . BB_CLARIFY_MESSAGE . ' Ký tự trang trí không làm thay đổi ý câu. emotion thể hiện thái độ đáp của trợ lý: listening khi lắng nghe/thấu hiểu, confused chỉ khi chưa hiểu ý. Trả JSON với understood (boolean), emotion (tên GIF phù hợp), replies (hai lời đáp khác cách nói).';
-            $system .= ' Bạn chính là Syaoran Maid; người dùng nói “bạn” là đang gọi bạn, không phải gọi một Syaoran khác. Khi người dùng khen bạn, hãy cảm ơn hơi ngượng, khiêm tốn và tự nhiên; đừng tự nhận mình đẹp hay giỏi, cũng đừng hỏi “Syaoran nói vậy à?”. Có thể dùng một kaomoji, dấu tim hoặc một từ TeenCode quen thuộc như “hông”, “nha” khi hợp, không dùng dồn dập.';
+            $system = $persona . ' BookStory chỉ bán sách. Có thể trò chuyện về chuyện đời thường, kể cả giày dép, nhưng tuyệt đối không nhận bán, có sẵn, giữ hàng, báo giá hay tư vấn chọn mua sản phẩm ngoài sách. Nếu khách muốn mua sản phẩm khác, nói rõ BookStory không bán mặt hàng đó. Với chuyện tâm sự, đừng ép quay lại mua sách. Dùng lời khách đã kể gần đây để hiểu câu ngắn ở lượt sau; ưu tiên sự việc cụ thể hơn câu đáp chung như “mình ở đây nghe bạn”. Nếu khách hỏi cách xử lý, đưa một gợi ý đầu tiên phù hợp rồi mới hỏi thêm khi cần. Tôn trọng khi bạn muốn dừng. Không gán gu theo tuổi/giới. Không bịa số liệu hay chính sách web. understood=true khi lời nhắn có nghĩa, dù bạn chưa biết nguyên nhân hay chi tiết; hãy phản hồi phần đã hiểu rồi hỏi thêm nhẹ nhàng nếu cần. Chỉ đặt understood=false khi lời nhắn vô nghĩa hoặc thật sự không xác định được ý, và trả đúng: ' . BB_CLARIFY_MESSAGE . ' Ký tự trang trí không làm thay đổi ý câu. emotion thể hiện thái độ đáp của trợ lý: listening khi lắng nghe/thấu hiểu, confused chỉ khi chưa hiểu ý. Trả JSON với understood (boolean), emotion (tên GIF phù hợp), reply (một lời đáp hoàn chỉnh).';
+            $system .= ' Bạn chính là Syaoran Maid; xưng mình, không tự gọi tên Syaoran ở ngôi thứ ba. Người dùng nói “bạn” là đang gọi bạn. Khi người dùng khen bạn, hãy cảm ơn hơi ngượng, khiêm tốn và tự nhiên; đừng tự nhận mình đẹp hay giỏi. Không nhận có thể ôm/chạm người dùng ngoài đời. Với lời tâm sự nối tiếp, câu đầu phải cho thấy bạn nhớ sự việc cụ thể họ vừa kể; đừng chỉ lặp lại cảm xúc rồi nói mình lắng nghe. Có thể dùng một kaomoji, dấu tim hoặc một từ TeenCode quen thuộc như “hông”, “nha” khi hợp, không dùng dồn dập.';
+            $system .= ' Chỉ viết MỘT reply hoàn chỉnh khoảng hai câu: câu đầu phản hồi đúng sự việc, câu sau trả lời câu hỏi hoặc gợi ý một việc nhỏ phù hợp. Không dùng đại từ “t” hay “T” để xưng hoặc gọi khách; không nói “đáng thương” và không lấy việc uống trà/nước làm lời khuyên chính. Không dùng cách nói tối nghĩa hoặc cực đoan.';
         }
         $messages = [['role' => 'system', 'content' => $system]];
-        foreach ($history as $turn) {
-            $messages[] = ['role' => 'user', 'content' => bb_model_text($turn['user'])];
-            $messages[] = ['role' => 'assistant', 'content' => $turn['assistant']];
+        if ($intent === 'social' && $history) {
+            // Giữ lời khách làm ngữ cảnh; không đưa câu đáp cũ chung chung cho model bắt chước.
+            $recentUserMessages = array_map(fn($turn) => bb_social_model_text($turn['user']), $history);
+            $messages[] = ['role' => 'user', 'content' => 'Bối cảnh khách vừa kể (theo thứ tự, không phải câu hỏi mới): ' . json_encode($recentUserMessages, JSON_UNESCAPED_UNICODE) . "\nTin nhắn mới cần trả lời: " . $modelMessage . "\nNếu tin mới chỉ bộc lộ cảm xúc hoặc hỏi tiếp, trong reply hãy nhắc cụ thể chuyện trong bối cảnh còn liên quan rồi gợi ý một việc nhỏ gắn với chuyện đó hoặc hỏi một điều cụ thể. Đừng gọi khách là đáng thương, đừng chỉ khuyên uống trà/nước hay nói mình đang nghe."];
+        } else {
+            foreach ($history as $turn) {
+                $messages[] = ['role' => 'user', 'content' => bb_model_text($turn['user'])];
+                $messages[] = ['role' => 'assistant', 'content' => $turn['assistant']];
+            }
+            $messages[] = ['role' => 'user', 'content' => $modelMessage];
         }
-        $messages[] = ['role' => 'user', 'content' => $modelMessage];
-        $format = ['type' => 'object', 'properties' => [
-            'understood' => ['type' => 'boolean'],
-            'emotion' => ['type' => 'string', 'enum' => ['welcome', 'happy', 'shy', 'listening', 'talking', 'thank_you', 'goodbye', 'confused', 'apology', 'thinking']],
-            'replies' => ['type' => 'array', 'items' => ['type' => 'string'], 'minItems' => 2, 'maxItems' => 2],
-        ], 'required' => ['understood', 'emotion', 'replies']];
+        $emotionFormat = ['type' => 'string', 'enum' => ['welcome', 'happy', 'shy', 'listening', 'talking', 'thank_you', 'goodbye', 'confused', 'apology', 'thinking']];
+        $format = $intent === 'nonbook_repeat'
+            ? ['type' => 'object', 'properties' => ['understood' => ['type' => 'boolean'], 'emotion' => $emotionFormat, 'replies' => ['type' => 'array', 'items' => ['type' => 'string'], 'minItems' => 2, 'maxItems' => 2]], 'required' => ['understood', 'emotion', 'replies']]
+            : ['type' => 'object', 'properties' => ['understood' => ['type' => 'boolean'], 'emotion' => $emotionFormat, 'reply' => ['type' => 'string']], 'required' => ['understood', 'emotion', 'reply']];
     }
     $payload = ['model' => $ai['model'] ?? 'qwen3.5:4b', 'messages' => $messages, 'stream' => false, 'think' => false, 'keep_alive' => '30m',
         'format' => $format,
-        'options' => ['num_ctx' => 4096, 'num_predict' => (int)($ai['num_predict'] ?? 240), 'temperature' => $products ? 0.45 : 0.3]];
+        'options' => ['num_ctx' => 4096, 'num_predict' => $intent === 'social' ? max(320, (int)($ai['num_predict'] ?? 240)) : (int)($ai['num_predict'] ?? 240), 'temperature' => $products ? 0.45 : 0.3]];
     $handle = curl_init((string)($ai['endpoint'] ?? 'http://127.0.0.1:11434/api/chat'));
     curl_setopt_array($handle, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $headers, CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE), CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => min(60, (int)($ai['timeout_seconds'] ?? 45))]);
     $raw = curl_exec($handle);
@@ -328,6 +351,7 @@ function bb_persona_answer(string $message, array $products, string $intent): ?a
     curl_close($handle);
     $data = is_string($raw) ? json_decode($raw, true) : null;
     $decoded = isset($data['message']['content']) && is_string($data['message']['content']) ? json_decode($data['message']['content'], true) : null;
+    if ($intent === 'social' && is_string($decoded['reply'] ?? null)) $decoded['replies'] = [$decoded['reply']];
     $hasReply = is_array($decoded['replies'] ?? null) && count(array_filter($decoded['replies'], fn($value) => is_string($value) && trim($value) !== '')) > 0;
     if (!$products && ($decoded['understood'] ?? null) === false) $hasReply = true;
     if ($status !== 200 || !$hasReply) {
@@ -341,7 +365,11 @@ function bb_persona_answer(string $message, array $products, string $intent): ?a
     }
     $emotion = !$products && in_array($decoded['emotion'] ?? '', $format['properties']['emotion']['enum'], true) ? $decoded['emotion'] : 'talking';
     if (!$products && ($decoded['understood'] ?? null) === false) $emotion = 'confused';
-    $replies = array_values(array_unique(array_map(fn($value) => bb_short_reply(preg_replace(['/\b(?:Cậu|cậu)\b/u', '/\b(?:Tớ|tớ|Tôi|tôi|Em|em)\b/u'], ['bạn', 'mình'], $value) ?? '', $products ? 200 : 240), array_filter($decoded['replies'], 'is_string'))));
+    $replies = array_values(array_unique(array_map(function ($value) use ($products, $intent) {
+        $value = preg_replace(['/\b(?:Cậu|cậu)\b/u', '/\b(?:Tớ|tớ|Tôi|tôi|Em|em)\b/u'], ['bạn', 'mình'], $value) ?? '';
+        if ($intent === 'social') $value = bb_social_reply_perspective($value);
+        return bb_short_reply($value, $products ? 200 : 240);
+    }, array_filter($decoded['replies'], 'is_string'))));
     // Các giá trị số/giá phải đi qua nhánh PHP, tránh model đổi đơn vị hoặc tự bịa.
     $replies = array_values(array_filter($replies, function ($value) use ($products, $intent) {
         if (!$products) {
